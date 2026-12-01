@@ -12,7 +12,7 @@ Deploy from this folder:
 npx wrangler@4 deploy
 ```
 
-Then create a fine-grained GitHub token limited to `flisk-sh/flisk` and `flisk-sh/cilytics` with **Actions: Read and write**, and store it:
+Then create a fine-grained GitHub token limited to `flisk-sh/flisk-cli` and `flisk-sh/cilytics` with **Actions: Read and write**, and store it:
 
 ```bash
 npx wrangler@4 secret put GITHUB_DISPATCH_TOKEN
