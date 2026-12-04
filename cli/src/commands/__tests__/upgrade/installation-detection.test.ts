@@ -248,21 +248,19 @@ describe("detectInstallation and detectInstallationForPath", () => {
     );
   });
 
-  it("reports the running Bun global install, not another flisk on PATH (#275)", () => {
-    const script = "/Users/dev/.bun/install/global/node_modules/@flisk-sh/flisk/cli/bin/flisk.js";
-    expect(upgrade.classifyRunningInstall("/Users/dev/.bun/bin/bun", script, "darwin")).toEqual({
-      method: "bun",
-      path: script,
-    });
-  });
-
-  it("reports a Bun global install run through node as Bun, not npm (#275)", () => {
-    const script = "/Users/dev/.bun/install/global/node_modules/@flisk-sh/flisk/cli/bin/flisk.js";
-    expect(upgrade.classifyRunningInstall("/usr/local/bin/node", script, "darwin")).toEqual({
-      method: "bun",
-      path: script,
-    });
-  });
+  it.each([
+    ["bun", "/Users/dev/.bun/bin/bun"],
+    ["node", "/usr/local/bin/node"],
+  ])(
+    "reports the running Bun global install launched by %s, not another flisk on PATH (#275)",
+    (_runtime, execPath) => {
+      const script = "/Users/dev/.bun/install/global/node_modules/@flisk-sh/flisk/cli/bin/flisk.js";
+      expect(upgrade.classifyRunningInstall(execPath, script, "darwin")).toEqual({
+        method: "bun",
+        path: script,
+      });
+    },
+  );
 
   it("does not classify bun running a source checkout as an install (#275)", () => {
     expect(

@@ -855,6 +855,23 @@ function logAheadOfChannel(current, channel, latest) {
     console.log(chalk.green(`\n✅ You are on ${current}; the ${channel} channel's latest is ${latest} (older). Nothing to do.`));
     console.log(chalk.gray("   Tip: Use --force to install the channel's version anyway"));
 }
+/**
+ * Prints the upgrade/no-op message for a channel and returns true when the
+ * caller should stop because the running version is ahead of the channel (#275).
+ */
+function reportChannelVersionChoice(current, latest, channel, force) {
+    if (isChannelBehind(current, latest) && !force) {
+        logAheadOfChannel(current, channel, latest);
+        return true;
+    }
+    if (latest !== current && !isChannelBehind(current, latest)) {
+        console.log(chalk.yellow(`\n⬆️  Upgrade available: ${current} → ${latest}`));
+    }
+    else if (force) {
+        console.log(chalk.yellow(`\n🔄 Force upgrade requested (currently ${current})`));
+    }
+    return false;
+}
 async function resolveUpgradeDryRunVersion(installInfo, currentVersion) {
     if (installInfo.method === "binary" && installInfo.path) {
         const hasBinaryAsset = Boolean(binaryAssetName());
@@ -1103,15 +1120,8 @@ export function createUpgradeCommand() {
                 }
                 process.exit(0);
             }
-            if (isChannelBehind(currentVersion, latestVersion) && !options.force) {
-                logAheadOfChannel(currentVersion, "binary", latestVersion);
+            if (reportChannelVersionChoice(currentVersion, latestVersion, "binary", options.force)) {
                 process.exit(0);
-            }
-            if (latestVersion !== currentVersion && !isChannelBehind(currentVersion, latestVersion)) {
-                console.log(chalk.yellow(`\n⬆️  Upgrade available: ${currentVersion} → ${latestVersion}`));
-            }
-            else if (options.force) {
-                console.log(chalk.yellow(`\n🔄 Force upgrade requested (currently ${currentVersion})`));
             }
             if (npmAhead && latestNpmVersion) {
                 logBinaryChannelLag(latestVersion, latestNpmVersion);
@@ -1163,15 +1173,8 @@ export function createUpgradeCommand() {
                 console.log(chalk.gray(`   ${currentVersion} (current) = ${latestVersion} (latest)`));
                 process.exit(0);
             }
-            if (isChannelBehind(currentVersion, latestVersion) && !options.force) {
-                logAheadOfChannel(currentVersion, "npm", latestVersion);
+            if (reportChannelVersionChoice(currentVersion, latestVersion, "npm", options.force)) {
                 process.exit(0);
-            }
-            if (currentVersion !== latestVersion && !isChannelBehind(currentVersion, latestVersion)) {
-                console.log(chalk.yellow(`\n⬆️  Upgrade available: ${currentVersion} → ${latestVersion}`));
-            }
-            else if (options.force) {
-                console.log(chalk.yellow(`\n🔄 Force upgrade requested (currently ${currentVersion})`));
             }
         }
         // The plan is a method and action list, not the standard pair, so it supplies its own printer.
