@@ -80,6 +80,19 @@ describe("parseDemoRootOptions", () => {
     expect(parseDemoRootOptions(argv("up", "--dry-run")).unknownOption).toBeUndefined();
     expect(parseDemoRootOptions(argv("demo", "--", "--dry-run")).unknownOption).toBeUndefined();
   });
+
+  it("records a stray operand so --reset can refuse it (#362)", () => {
+    expect(parseDemoRootOptions(argv("--reset", "junk")).extraArguments).toEqual(["junk"]);
+    expect(parseDemoRootOptions(argv("demo", "--reset", "junk")).extraArguments).toEqual(["junk"]);
+    expect(parseDemoRootOptions(argv("--reset", "--help")).extraArguments).toBeUndefined();
+    expect(
+      parseDemoRootOptions(argv("--reset", "--project", "out")).extraArguments,
+    ).toBeUndefined();
+    expect(parseDemoRootOptions(argv("up", "--dry-run")).extraArguments).toEqual([
+      "up",
+      "--dry-run",
+    ]);
+  });
 });
 
 describe("projectDestinationError", () => {

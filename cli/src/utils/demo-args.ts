@@ -36,6 +36,11 @@ export interface DemoRootOptions {
   projectError?: string;
   /** The first root option the one-command flow does not know, without any `=value`. */
   unknownOption?: string;
+  /**
+   * Arguments left after the root options, such as `junk` in `flisk --reset junk`. They belong to
+   * a subcommand when one is present; `--reset` reads them only to refuse the run (#362).
+   */
+  extraArguments?: string[];
 }
 
 /**
@@ -57,7 +62,12 @@ export function parseDemoRootOptions(argv: string[]): DemoRootOptions {
   for (; index < args.length; index += 1) {
     const arg = args[index];
     if (arg === undefined || arg === "--") break;
-    if (!arg.startsWith("-")) break; // a subcommand: everything after it belongs to that command
+    if (!arg.startsWith("-")) {
+      // A subcommand: everything after it belongs to that command. Recorded so `--reset` can
+      // refuse a stray operand instead of deleting folders because of a typo (#362).
+      result.extraArguments = args.slice(index);
+      break;
+    }
     const equals = arg.indexOf("=");
     const name = equals === -1 ? arg : arg.slice(0, equals);
     if (!KNOWN_OPTIONS.has(name) && result.unknownOption === undefined) {

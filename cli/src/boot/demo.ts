@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { cwd } from "node:process";
 import chalk from "chalk";
+import { showDemoHelp } from "../commands/help.js";
 import { type DemoRootOptions, tiltWatchPorts } from "../utils/demo-args.js";
 import type { DemoPhase, DemoPhaseStatus } from "../utils/demo-stage.js";
 import { directoryStats } from "../utils/directory-stats.js";
@@ -34,6 +35,8 @@ export interface DemoBootstrapInput {
 export async function runDemoBootstrap(input: DemoBootstrapInput): Promise<number | undefined> {
   const templateArg = input.rootOptions.template;
   if (input.rootOptions.reset) {
+    const refusal = checkResetGates(input.rootOptions);
+    if (refusal !== undefined) return refusal;
     return resetDemoFolders(input);
   }
   if (templateArg === "demo") {
@@ -42,6 +45,37 @@ export async function runDemoBootstrap(input: DemoBootstrapInput): Promise<numbe
   }
   if (!templateArg) return undefined;
   return runTemplateDemo(input, templateArg);
+}
+
+/**
+ * `--reset` is the only root flag that deletes data, so every other root flag is answered before
+ * it runs: help wins over the deletion (a user typing `flisk --reset --help` wants the flag
+ * explained), and an unknown option or a stray operand is refused instead of ignored, so a typo
+ * never removes a folder (#362). The gates in `checkRootOptionGates` only fire when a template
+ * name is present, which is why this path needs its own check.
+ *
+ * @returns The exit code when a gate ended the run, or `undefined` when the reset may proceed.
+ */
+function checkResetGates(rootOptions: DemoRootOptions): number | undefined {
+  if (rootOptions.help) {
+    showDemoHelp();
+    return 0;
+  }
+  if (rootOptions.unknownOption) {
+    console.error(chalk.red(`error: unknown option '${rootOptions.unknownOption}'`));
+    return 1;
+  }
+  if (rootOptions.projectError) {
+    console.error(chalk.red(`❌ ${rootOptions.projectError}`));
+    return 1;
+  }
+  if (rootOptions.extraArguments && rootOptions.extraArguments.length > 0) {
+    console.error(
+      chalk.red(`error: too many arguments: '${rootOptions.extraArguments.join(" ")}'`),
+    );
+    return 1;
+  }
+  return undefined;
 }
 
 /**

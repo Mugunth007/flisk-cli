@@ -248,6 +248,11 @@ export function showHelp(): void {
     ["--verbose", "Show the error details that commands hide"],
     ["-h, --help", "Show help"],
   ]);
+  console.log(
+    chalk.gray(
+      `  One-command demo: ${chalk.cyan("flisk demo --help")} lists --reset, --keep, --no-docker and the rest.`,
+    ),
+  );
   console.log();
 
   for (const group of COMMAND_GROUPS) {
