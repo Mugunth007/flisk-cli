@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { relative, resolve } from "node:path";
-import { isNativeService } from "./native-service.js";
+import { declaresCommand } from "./native-service.js";
 /** The route that serves every path no other route takes. */
 export const CATCH_ALL_BASE_PATH = "/";
 /** `/shop/` and `/shop` are one route; `/` stays `/`. */
@@ -13,19 +13,35 @@ export function normalizeBasePath(value) {
     const trimmed = value.slice(0, end);
     return trimmed === "" ? CATCH_ALL_BASE_PATH : trimmed;
 }
+/** `appType`, or its legacy `type` spelling: the same fallback every manifest reader uses. */
+function manifestAppType(config) {
+    if (!config)
+        return undefined;
+    if (typeof config.appType === "string" && config.appType)
+        return config.appType;
+    return typeof config.type === "string" && config.type ? config.type : undefined;
+}
+/**
+ * The public route a frontend manifest is served under: its `basePath`, or `/<name>` when it has none (the engine's
+ * get_frontend_base_path). Undefined for a manifest that is not a frontend on the shared router: a local-process frontend
+ * (one with a `command`) is served at its own `http://localhost:<port>`, so it shares no route with anything.
+ */
+export function frontendRouteOfConfig(config, name) {
+    if (manifestAppType(config) !== "frontend" || declaresCommand(config))
+        return undefined;
+    const basePath = config?.basePath;
+    if (typeof basePath === "string" && basePath !== "") {
+        return normalizeBasePath(basePath.startsWith("/") ? basePath : `/${basePath}`);
+    }
+    return `/${name}`;
+}
 /**
  * The public route a frontend is served under: its `basePath`, or its name when it has none (the engine's
  * get_frontend_base_path). Undefined for a resource that is not a frontend on the shared router: a local-process frontend
  * (one with a `command`) is served at its own `http://localhost:<port>`, so it shares no route with anything.
  */
 export function frontendRoute(resource) {
-    if (resource.config?.appType !== "frontend" || isNativeService(resource))
-        return undefined;
-    const basePath = resource.config.basePath;
-    if (typeof basePath === "string" && basePath !== "") {
-        return normalizeBasePath(basePath.startsWith("/") ? basePath : `/${basePath}`);
-    }
-    return `/${resource.name}`;
+    return frontendRouteOfConfig(resource.config, resource.name);
 }
 /** Frontends sharing one route, keyed by route, in discovery order. Routes held by a single frontend are left out. */
 export function duplicateFrontendRoutes(resources) {

@@ -3,7 +3,7 @@
 
 import { relative, resolve } from "node:path";
 import type { DiscoveredResource } from "../types/index.js";
-import { isNativeService } from "./native-service.js";
+import { declaresCommand } from "./native-service.js";
 
 /** The route that serves every path no other route takes. */
 export const CATCH_ALL_BASE_PATH = "/";
@@ -17,18 +17,46 @@ export function normalizeBasePath(value: string): string {
   return trimmed === "" ? CATCH_ALL_BASE_PATH : trimmed;
 }
 
+/** The manifest fields the shared route reads, from a discovered resource's config or a `service.json` being written. */
+type RouteManifest = {
+  appType?: unknown;
+  type?: unknown;
+  basePath?: unknown;
+  command?: unknown;
+  [key: string]: unknown;
+};
+
+/** `appType`, or its legacy `type` spelling: the same fallback every manifest reader uses. */
+function manifestAppType(config: RouteManifest | undefined): string | undefined {
+  if (!config) return undefined;
+  if (typeof config.appType === "string" && config.appType) return config.appType;
+  return typeof config.type === "string" && config.type ? config.type : undefined;
+}
+
+/**
+ * The public route a frontend manifest is served under: its `basePath`, or `/<name>` when it has none (the engine's
+ * get_frontend_base_path). Undefined for a manifest that is not a frontend on the shared router: a local-process frontend
+ * (one with a `command`) is served at its own `http://localhost:<port>`, so it shares no route with anything.
+ */
+export function frontendRouteOfConfig(
+  config: RouteManifest | undefined,
+  name: string,
+): string | undefined {
+  if (manifestAppType(config) !== "frontend" || declaresCommand(config)) return undefined;
+  const basePath = config?.basePath;
+  if (typeof basePath === "string" && basePath !== "") {
+    return normalizeBasePath(basePath.startsWith("/") ? basePath : `/${basePath}`);
+  }
+  return `/${name}`;
+}
+
 /**
  * The public route a frontend is served under: its `basePath`, or its name when it has none (the engine's
  * get_frontend_base_path). Undefined for a resource that is not a frontend on the shared router: a local-process frontend
  * (one with a `command`) is served at its own `http://localhost:<port>`, so it shares no route with anything.
  */
 export function frontendRoute(resource: DiscoveredResource): string | undefined {
-  if (resource.config?.appType !== "frontend" || isNativeService(resource)) return undefined;
-  const basePath = resource.config.basePath;
-  if (typeof basePath === "string" && basePath !== "") {
-    return normalizeBasePath(basePath.startsWith("/") ? basePath : `/${basePath}`);
-  }
-  return `/${resource.name}`;
+  return frontendRouteOfConfig(resource.config, resource.name);
 }
 
 /** Frontends sharing one route, keyed by route, in discovery order. Routes held by a single frontend are left out. */

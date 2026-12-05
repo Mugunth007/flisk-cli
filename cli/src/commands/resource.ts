@@ -89,6 +89,7 @@ import { showCommandHeader } from "../utils/formatting.js";
 import {
   CATCH_ALL_BASE_PATH,
   frontendRoute,
+  frontendRouteOfConfig,
   frontendsOnRoute,
   manifestLocation,
   normalizeBasePath,
@@ -109,7 +110,7 @@ import {
 } from "../utils/infra-presets.js";
 import { runJsonCommand } from "../utils/json-command.js";
 import { isPortListening } from "../utils/native-runtime.js";
-import { declaresCommand, isNativeProject } from "../utils/native-service.js";
+import { isNativeProject } from "../utils/native-service.js";
 import { generateNpmLockfile, LOCKFILE_COMMAND } from "../utils/npm-lockfile.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { assignPort } from "../utils/port-assignment.js";
@@ -1934,15 +1935,8 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
       // written: a frontend with a `command` runs as a local process and takes none, and one without an explicit basePath
       // serves `/<name>`. The same function decides it again from the fresh manifest after the confirmation prompt.
       const registersExistingManifest = shouldRegisterExisting && hasServiceJson;
-      const routeOfManifest = (manifest: ExistingServiceConfig): string | undefined => {
-        if (resourceType !== "frontend" || effectiveManifestType(manifest) !== "frontend") {
-          return undefined;
-        }
-        if (declaresCommand(manifest)) return undefined;
-        return typeof manifest.basePath === "string" && manifest.basePath !== ""
-          ? normalizeBasePath(manifest.basePath)
-          : `/${resourceName}`;
-      };
+      const routeOfManifest = (manifest: ExistingServiceConfig): string | undefined =>
+        resourceType === "frontend" ? frontendRouteOfConfig(manifest, resourceName) : undefined;
       let sharedRoute: string | undefined;
       if (registersExistingManifest) {
         const current =

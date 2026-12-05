@@ -20,11 +20,11 @@ import { clearDiscoveryCache } from "../utils/discovery-context.js";
 import { chooseResourcePath, isPathDiscovered, readDiscoveryPaths, } from "../utils/discovery-paths.js";
 import { errorFactories, FliskError, getErrorMessage, requireProjectRoot, runCommand, } from "../utils/errors.js";
 import { showCommandHeader } from "../utils/formatting.js";
-import { CATCH_ALL_BASE_PATH, frontendRoute, frontendsOnRoute, manifestLocation, normalizeBasePath, otherFrontends, suggestFreeBasePath, } from "../utils/frontend-routes.js";
+import { CATCH_ALL_BASE_PATH, frontendRoute, frontendRouteOfConfig, frontendsOnRoute, manifestLocation, normalizeBasePath, otherFrontends, suggestFreeBasePath, } from "../utils/frontend-routes.js";
 import { createInfraServiceJson, defaultFrameworkOfType, frameworksOfType, INFRA_PRESETS, infraFrameworkFor, isInfraFramework, isInfraResourceType, isPresetResourceType, replacementForRemovedType, } from "../utils/infra-presets.js";
 import { runJsonCommand } from "../utils/json-command.js";
 import { isPortListening } from "../utils/native-runtime.js";
-import { declaresCommand, isNativeProject } from "../utils/native-service.js";
+import { isNativeProject } from "../utils/native-service.js";
 import { generateNpmLockfile, LOCKFILE_COMMAND } from "../utils/npm-lockfile.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { assignPort } from "../utils/port-assignment.js";
@@ -1433,16 +1433,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         // written: a frontend with a `command` runs as a local process and takes none, and one without an explicit basePath
         // serves `/<name>`. The same function decides it again from the fresh manifest after the confirmation prompt.
         const registersExistingManifest = shouldRegisterExisting && hasServiceJson;
-        const routeOfManifest = (manifest) => {
-            if (resourceType !== "frontend" || effectiveManifestType(manifest) !== "frontend") {
-                return undefined;
-            }
-            if (declaresCommand(manifest))
-                return undefined;
-            return typeof manifest.basePath === "string" && manifest.basePath !== ""
-                ? normalizeBasePath(manifest.basePath)
-                : `/${resourceName}`;
-        };
+        const routeOfManifest = (manifest) => resourceType === "frontend" ? frontendRouteOfConfig(manifest, resourceName) : undefined;
         let sharedRoute;
         if (registersExistingManifest) {
             const current = suppliedExistingManifest?.path === resolve(fullPath, SERVICE_JSON)
