@@ -146,7 +146,7 @@ const DRY_RUN_MATRIX: Array<{
     site: "eject --dry-run",
     command: ["eject"],
     project: CONFIGURED_PROJECT,
-    expect: "Files written:",
+    expect: "Would write:",
   },
   { site: "up --dry-run", command: ["up"], project: CONFIGURED_PROJECT, expect: "Dry run" },
   {
@@ -515,7 +515,8 @@ describe("flag contract: --json for doctor", () => {
     });
     expect(result.stderr).not.toMatch(/^\{/m);
     const envelope = parseOneEnvelope(result.stdout);
-    expect(envelope.schemaVersion).toBe(1);
+    // schemaVersion 2: skipped checks report `didPass: null` (#214).
+    expect(envelope.schemaVersion).toBe(2);
     expect(Array.isArray(envelope.errors)).toBe(true);
   }, 60_000);
 });

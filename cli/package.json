@@ -1,7 +1,7 @@
 {
   "name": "flisk-cli-internal",
   "private": true,
-  "version": "1.4.75",
+  "version": "1.4.79",
   "description": "Flisk: local development for multi-service apps, started with one command.",
   "keywords": [
     "flisk",
@@ -12,11 +12,11 @@
   ],
   "homepage": "https://flisk.sh",
   "bugs": {
-    "url": "https://github.com/flisk-sh/flisk/issues"
+    "url": "https://github.com/flisk-sh/flisk-cli/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/flisk-sh/flisk.git",
+    "url": "git+https://github.com/flisk-sh/flisk-cli.git",
     "directory": "cli"
   },
   "license": "MIT",
@@ -64,8 +64,8 @@
     "@biomejs/biome": "^2.5.13",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
-    "@vitest/coverage-v8": "5.1.1",
-    "ajv": "^8.17.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "ajv": "^8.20.0",
     "chalk": "^6.0.1",
     "esbuild": "^0.28.2",
     "ink": "^8.0.0",
@@ -75,7 +75,7 @@
     "sigstore": "5.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.3",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=22.12.0"

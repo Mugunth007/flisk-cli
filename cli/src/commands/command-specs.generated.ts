@@ -38,7 +38,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       },
       {
         flags: "--services",
-        description: "Include list of services in each stack",
+        description: "Include the list of resources in each stack",
         defaultValue: false,
       },
       {
@@ -122,7 +122,8 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   {
     name: "projects",
     path: ["projects"],
-    description: "Show project information and configuration status",
+    description:
+      "Show project information and configuration status. Outside a project it lists the Flisk projects running on this machine and exits 0. --check exits 1 when there is no project or it is incomplete; with --stale it exits 0 when no stale projects are found",
     aliases: ["info"],
     hidden: false,
     hasAction: true,
@@ -149,7 +150,13 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       {
         flags: "--prune",
         description:
-          "With --stale: delete the containers, volumes (database data), networks and images those projects left",
+          "With --stale: delete the containers, volumes (database data), networks and images those stopped projects left",
+        defaultValue: false,
+      },
+      {
+        flags: "--force",
+        description:
+          "With --stale --prune: include stale projects that still have running containers",
         defaultValue: false,
       },
       {
@@ -379,7 +386,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     arguments: [],
     helpTexts: {
       after: [
-        '\nThe server reads JSON-RPC on stdin and waits for a client, so it prints nothing in a terminal.\nAdd it to an MCP client instead:\n  { "command": "flisk", "args": ["mcp"] }\n\nExamples:\n  flisk mcp                # started by an MCP client\n  flisk mcp --read-only    # for a reviewer or CI agent: doctor, status, logs and the other read tools only\n  flisk mcp --tools status,logs,doctor\n  flisk mcp check tools    # check the MCP resource named tools',
+        '\nThe server reads JSON-RPC on stdin and waits for a client, so it prints nothing in a terminal.\nAdd it to an MCP client instead:\n  { "command": "flisk", "args": ["mcp"] }\n\nExamples:\n  flisk mcp                # started by an MCP client\n  flisk mcp --read-only    # for a reviewer or CI agent: doctor, status, logs and the other read tools only\n  flisk mcp --tools status,logs,doctor\n  flisk mcp check tools    # check the MCP resource named tools\n\nWith both --read-only and --tools, only the named tools that change nothing are served. Each named\ntool that --read-only removes is reported on stderr (`up is not read-only; skipped because of\n--read-only`) and the server still starts. An unknown tool name is an error (exit code 1).',
       ],
     },
     subcommands: [
@@ -500,10 +507,6 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       {
         flags: "-s, --service <names...>",
         description: "Only these services (names as in flisk resources)",
-      },
-      {
-        flags: "-f, --follow",
-        description: "Live follow is unavailable; use flisk ui or repeat with --since",
       },
       {
         flags: "--tail <n>",
@@ -652,7 +655,6 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       "Write render.yaml, wrangler.toml or a standalone docker-compose.yml from service.json; never deploys or calls a cloud API (runs flisk-export)",
     aliases: [],
     hidden: false,
-    helpOptionDisabled: true,
     hasAction: true,
     allowUnknown: true,
     passThrough: false,
@@ -663,6 +665,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         flags: "--dry-run",
         description: "Print the file and write nothing",
         defaultValue: false,
+      },
+      {
+        flags: "-V, --version",
+        description: "Print the flisk version",
       },
     ],
     arguments: [
@@ -683,7 +689,6 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     description: "Import the services in a directory's root docker-compose.yml (runs flisk-import)",
     aliases: [],
     hidden: false,
-    helpOptionDisabled: true,
     hasAction: true,
     allowUnknown: true,
     passThrough: false,
@@ -715,6 +720,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         description: "Print one JSON envelope on stdout with the importer's output; implies --yes",
         defaultValue: false,
       },
+      {
+        flags: "-V, --version",
+        description: "Print the flisk version",
+      },
     ],
     arguments: [
       {
@@ -733,7 +742,6 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
           "Import a directory's root docker-compose.yml, same as flisk import (runs flisk-import)",
         aliases: [],
         hidden: false,
-        helpOptionDisabled: true,
         hasAction: true,
         allowUnknown: true,
         passThrough: false,
@@ -766,6 +774,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
               "Print one JSON envelope on stdout with the importer's output; implies --yes",
             defaultValue: false,
           },
+          {
+            flags: "-V, --version",
+            description: "Print the flisk version",
+          },
         ],
         arguments: [
           {
@@ -785,7 +797,6 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
           "Register an existing Tiltfile so flisk up runs it unchanged (writes .flisk/project.json)",
         aliases: [],
         hidden: false,
-        helpOptionDisabled: true,
         hasAction: true,
         allowUnknown: true,
         passThrough: false,
@@ -812,6 +823,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
             description:
               "Print one JSON envelope on stdout with the importer's output; implies --yes",
             defaultValue: false,
+          },
+          {
+            flags: "-V, --version",
+            description: "Print the flisk version",
           },
         ],
         arguments: [
@@ -1098,7 +1113,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       {
         flags: "--base-path <path>",
         description:
-          "Base path for frontend routing (e.g., /storefront). Default is the resource name: web in stack app uses /web. Frontend only.",
+          "Base path for frontend routing (e.g., /storefront). Default is the resource name: web in stack app uses /web. Frontend only",
       },
       {
         flags: "--feature <feature...>",
@@ -1457,6 +1472,11 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
             description: "Show what would change without writing files",
           },
           {
+            flags: "--force",
+            description: "Overwrite tracked runtime asset files that differ from the engine copy",
+            defaultValue: false,
+          },
+          {
             flags: "--ignore-version",
             description:
               "Continue even if the CLI does not match the project's version requirements",
@@ -1767,7 +1787,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   {
     name: "version",
     path: ["version"],
-    description: "Display version number",
+    description: "Show the version number",
     aliases: ["v"],
     hidden: false,
     hasAction: true,
@@ -2485,7 +2505,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
         ],
         helpTexts: {
           after: [
-            '\nEach entry of "repos" in .flisk/project.json has url, dir (relative to the project root), and optional branch.\nExisting directories are left untouched. flisk up also clones missing repositories.\n\nExamples:\n  flisk repos clone\n  flisk repos clone services/orders\n  flisk repos clone --dry-run\n  flisk repos clone --json\n  flisk repos clone --dry-run --json\n\nDocs: https://github.com/flisk-sh/flisk/blob/main/docs/layout.md',
+            '\nEach entry of "repos" in .flisk/project.json has url, dir (relative to the project root), and optional branch.\nExisting directories are left untouched. flisk up also clones missing repositories.\n\nExamples:\n  flisk repos clone\n  flisk repos clone services/orders\n  flisk repos clone --dry-run\n  flisk repos clone --json\n  flisk repos clone --dry-run --json\n\nDocs: https://github.com/flisk-sh/flisk-cli/blob/main/docs/layout.md',
           ],
         },
         subcommands: [],

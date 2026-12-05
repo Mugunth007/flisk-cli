@@ -1,15 +1,15 @@
 {
   "name": "@flisk-sh/flisk",
-  "version": "1.4.75",
+  "version": "1.4.79",
   "mcpName": "io.github.flisk-sh/flisk",
   "description": "Flisk: local development for multi-service apps, started with one command.",
   "homepage": "https://flisk.sh",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/flisk-sh/flisk.git"
+    "url": "git+https://github.com/flisk-sh/flisk-cli.git"
   },
   "bugs": {
-    "url": "https://github.com/flisk-sh/flisk/issues"
+    "url": "https://github.com/flisk-sh/flisk-cli/issues"
   },
   "private": false,
   "type": "module",
@@ -61,7 +61,6 @@
     "release:binaries:publish": "bash scripts/release-binaries.sh --publish",
     "prepack": "node cli/scripts/bundle.mjs",
     "postpack": "node scripts/rm.mjs cli/dist-bundle",
-    "prepare": "node scripts/install-git-hooks.mjs",
     "cli": "cd cli && node bin/flisk.js",
     "flisk": "cd cli && node bin/flisk.js"
   },

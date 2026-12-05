@@ -36,17 +36,15 @@ export interface DemoRootOptions {
   projectError?: string;
   /** The first root option the one-command flow does not know, without any `=value`. */
   unknownOption?: string;
-  /**
-   * Arguments left after the root options, such as `junk` in `flisk --reset junk`. They belong to
-   * a subcommand when one is present; `--reset` reads them only to refuse the run (#362).
-   */
-  extraArguments?: string[];
+  /** The first extra positional argument in a reset invocation. */
+  unexpectedOperand?: string;
 }
 
 /**
  * Reads the root options of the one-command flow: `flisk <template> [options]` and
- * `flisk --template <name> [options]`. Scanning stops at the first subcommand or at `--`, so
- * `flisk run x -- tool --template=y` never starts the demo.
+ * `flisk --template <name> [options]`. Scanning stops at a subcommand or at `--`, so
+ * `flisk run x -- tool --template=y` never starts the demo. Once `--reset` is read, extra
+ * operands are recorded and scanning continues up to `--` so help can still take precedence.
  */
 export function parseDemoRootOptions(argv: string[]): DemoRootOptions {
   const result: DemoRootOptions = { keep: false, reset: false, help: false, yes: false };
@@ -61,12 +59,15 @@ export function parseDemoRootOptions(argv: string[]): DemoRootOptions {
 
   for (; index < args.length; index += 1) {
     const arg = args[index];
-    if (arg === undefined || arg === "--") break;
-    if (!arg.startsWith("-")) {
-      // A subcommand: everything after it belongs to that command. Recorded so `--reset` can
-      // refuse a stray operand instead of deleting folders because of a typo (#362).
-      result.extraArguments = args.slice(index);
+    if (arg === undefined) break;
+    if (arg === "--") {
+      if (result.reset) result.unexpectedOperand ??= args[index + 1];
       break;
+    }
+    if (!arg.startsWith("-")) {
+      if (!result.reset) break; // a subcommand: everything after it belongs to that command
+      result.unexpectedOperand ??= arg;
+      continue;
     }
     const equals = arg.indexOf("=");
     const name = equals === -1 ? arg : arg.slice(0, equals);

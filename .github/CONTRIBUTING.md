@@ -33,9 +33,21 @@ Welcome! **Your first step: [say hello on Discord](https://discord.gg/qMu5Xn8Kaq
 
 Looking for an easy place to start?
 
-- Browse [good first issues](https://github.com/flisk-sh/flisk/labels/good%20first%20issue) for small, self-contained tasks.
-- Check [help wanted](https://github.com/flisk-sh/flisk/labels/help%20wanted) issues for tasks needing community help.
-- Visit the [Start here tracking issue (#120)](https://github.com/flisk-sh/flisk/issues/120) for a curated list of beginner-friendly tasks and quests.
+- Browse [good first issues](https://github.com/flisk-sh/flisk-cli/labels/good%20first%20issue) for small, self-contained tasks.
+- Check [help wanted](https://github.com/flisk-sh/flisk-cli/labels/help%20wanted) issues for tasks needing community help.
+- Visit the [Start here tracking issue (#120)](https://github.com/flisk-sh/flisk-cli/issues/120) for a curated list of beginner-friendly tasks and quests.
+
+### What makes a good first issue
+
+An issue should carry the `good first issue` label only when it meets all five criteria:
+
+- **Names the file and function to edit:** Points directly to the file path and function, command, or section to change in the issue body.
+- **Fits in 1 to 2 files:** Bounded enough to finish in a few hours (1–2 source files plus tests or docs) without deep repository context.
+- **Has a clear way to verify:** Includes acceptance criteria and a local command or automated test to confirm the fix.
+- **Needs no secrets or deployed access:** Can be reproduced and verified locally without repository secrets, external accounts, or a full Docker/Tilt stack.
+- **Has a difficulty label:** Always paired with `difficulty: easy` (larger tasks use `difficulty: medium` or `difficulty: hard` with `help wanted`, not `good first issue`). Issues that do not meet these criteria lose `good first issue` (keeping `help wanted`) or gain a file pointer and difficulty label.
+
+Maintainers can audit open issues against this definition with `scripts/gfi-audit.sh` (target: keep `good first issue` under 25% of open issues, with 100% naming a file/area and carrying a `difficulty:*` label).
 
 ## Start here
 
@@ -55,20 +67,20 @@ New here? The [contributor quick start](../docs/contributing/quick-start.md) goe
 **Fastest way (recommended):** open the repository in a ready-to-use environment.
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/flisk-sh/flisk?quickstart=1)
-[![Open in Dev Containers](https://img.shields.io/badge/Open%20in-Dev%20Containers-2f363d?style=for-the-badge&logo=visualstudiocode&logoColor=white&labelColor=2f363d)](https://vscode.dev/redirect?url=vscode://ms-vscode-remote.remote-containers/cloneInVolume?url=https://github.com/flisk-sh/flisk)
-[![Open in Gitpod](https://img.shields.io/badge/Open%20in-Gitpod-2f363d?style=for-the-badge&logo=gitpod&logoColor=white&labelColor=2f363d)](https://gitpod.io/#https://github.com/flisk-sh/flisk)
-[![Open in Firebase Studio](https://img.shields.io/badge/Open%20in-Firebase%20Studio-2f363d?style=for-the-badge&logo=firebase&logoColor=white&labelColor=2f363d)](https://idx.google.com/import?url=https://github.com/flisk-sh/flisk)
+[![Open in Dev Containers](https://img.shields.io/badge/Open%20in-Dev%20Containers-2f363d?style=for-the-badge&logo=visualstudiocode&logoColor=white&labelColor=2f363d)](https://vscode.dev/redirect?url=vscode://ms-vscode-remote.remote-containers/cloneInVolume?url=https://github.com/flisk-sh/flisk-cli)
+[![Open in Gitpod](https://img.shields.io/badge/Open%20in-Gitpod-2f363d?style=for-the-badge&logo=gitpod&logoColor=white&labelColor=2f363d)](https://gitpod.io/#https://github.com/flisk-sh/flisk-cli)
+[![Open in Firebase Studio](https://img.shields.io/badge/Open%20in-Firebase%20Studio-2f363d?style=for-the-badge&logo=firebase&logoColor=white&labelColor=2f363d)](https://idx.google.com/import?url=https://github.com/flisk-sh/flisk-cli)
 [![Open in Replit](https://img.shields.io/badge/Open%20in-Replit-2f363d?style=for-the-badge&logo=replit&logoColor=white&labelColor=2f363d)](https://replit.com/github/flisk-sh/flisk)
-[![Open in DevPod](https://img.shields.io/badge/Open%20in-DevPod-2f363d?style=for-the-badge&logo=devpod&logoColor=white&labelColor=2f363d)](https://devpod.sh/open#https://github.com/flisk-sh/flisk)
+[![Open in DevPod](https://img.shields.io/badge/Open%20in-DevPod-2f363d?style=for-the-badge&logo=devpod&logoColor=white&labelColor=2f363d)](https://devpod.sh/open#https://github.com/flisk-sh/flisk-cli)
 [![Open in StackBlitz](https://img.shields.io/badge/Open%20in-StackBlitz-2f363d?style=for-the-badge&logo=stackblitz&logoColor=white&labelColor=2f363d)](https://stackblitz.com/github/flisk-sh/flisk)
 [![Open in CodeSandbox](https://img.shields.io/badge/Open%20in-CodeSandbox-2f363d?style=for-the-badge&logo=codesandbox&logoColor=white&labelColor=2f363d)](https://codesandbox.io/p/github/flisk-sh/flisk)
-[![Open in VS Code](https://img.shields.io/badge/Open%20in-VS%20Code-2f363d?style=for-the-badge&labelColor=2f363d)](vscode://vscode.git/clone?url=https://github.com/flisk-sh/flisk)
+[![Open in VS Code](https://img.shields.io/badge/Open%20in-VS%20Code-2f363d?style=for-the-badge&labelColor=2f363d)](vscode://vscode.git/clone?url=https://github.com/flisk-sh/flisk-cli)
 [![Use with Claude Code](https://img.shields.io/badge/Use%20with-Claude%20Code-2f363d?style=for-the-badge&labelColor=2f363d)](https://claude.ai/code)
 [![Use with Codex](https://img.shields.io/badge/Use%20with-Codex-2f363d?style=for-the-badge&labelColor=2f363d)](https://chatgpt.com/codex)
-[![Use with Devin](https://img.shields.io/badge/Use%20with-Devin-2f363d?style=for-the-badge&labelColor=2f363d)](https://app.devin.ai/?prompt=Contribute%20to%20the%20Flisk%20CLI.%20Read%20the%20contributing%20guide%20at%20https%3A%2F%2Fgithub.com%2Fflisk-sh%2Fflisk%2Fblob%2Fmain%2FCONTRIBUTING.md%20and%20walk%20me%20through%20my%20first%20change%20step%20by%20step.)
+[![Use with Devin](https://img.shields.io/badge/Use%20with-Devin-2f363d?style=for-the-badge&labelColor=2f363d)](https://app.devin.ai/?prompt=Contribute%20to%20the%20Flisk%20CLI.%20Read%20the%20contributing%20guide%20at%20https%3A%2F%2Fgithub.com%2Fflisk-sh%2Fflisk-cli%2Fblob%2Fmain%2F.github%2FCONTRIBUTING.md%20and%20walk%20me%20through%20my%20first%20change%20step%20by%20step.)
 [![Use with Coder](https://img.shields.io/badge/Use%20with-Coder-2f363d?style=for-the-badge&labelColor=2f363d)](https://coder.com)
 [![Use with Zed](https://img.shields.io/badge/Use%20with-Zed-2f363d?style=for-the-badge&labelColor=2f363d)](https://zed.dev)
-[![Use with Cursor](https://img.shields.io/badge/Use%20with-Cursor-2f363d?style=for-the-badge&labelColor=2f363d)](cursor://anysphere.cursor-deeplink/prompt?text=Contribute%20to%20the%20Flisk%20CLI.%20Read%20the%20contributing%20guide%20at%20https%3A%2F%2Fgithub.com%2Fflisk-sh%2Fflisk%2Fblob%2Fmain%2FCONTRIBUTING.md%20and%20walk%20me%20through%20my%20first%20change%20step%20by%20step.)
+[![Use with Cursor](https://img.shields.io/badge/Use%20with-Cursor-2f363d?style=for-the-badge&labelColor=2f363d)](cursor://anysphere.cursor-deeplink/prompt?text=Contribute%20to%20the%20Flisk%20CLI.%20Read%20the%20contributing%20guide%20at%20https%3A%2F%2Fgithub.com%2Fflisk-sh%2Fflisk-cli%2Fblob%2Fmain%2F.github%2FCONTRIBUTING.md%20and%20walk%20me%20through%20my%20first%20change%20step%20by%20step.)
 [![Use with Windsurf](https://img.shields.io/badge/Use%20with-Windsurf-2f363d?style=for-the-badge&labelColor=2f363d)](https://windsurf.com)
 [![Use with Codeanywhere](https://img.shields.io/badge/Use%20with-Codeanywhere-2f363d?style=for-the-badge&labelColor=2f363d)](https://codeanywhere.com)
 [![Use with Augment Code](https://img.shields.io/badge/Use%20with-Augment%20Code-2f363d?style=for-the-badge&labelColor=2f363d)](https://www.augmentcode.com)
@@ -92,13 +104,13 @@ Docker and Tilt are **not** included in the default container (they are only nee
 You need Git, [Bun](https://bun.sh) and Node.js 22.12+. Install the Bun version in [`.bun-version`](../.bun-version) so local runs match CI and release binaries; CI reads the same file. Docker and Tilt are not needed for most changes.
 
 ```bash
-git clone https://github.com/flisk-sh/flisk.git
+git clone https://github.com/flisk-sh/flisk-cli.git
 cd flisk
 bun install
 bun run typecheck && bun run lint && bun run test   # about a minute; all of it should pass before you change anything
 ```
 
-If one of these fails on a clean checkout, that is a bug in the project, not in your setup: please [open an issue](https://github.com/flisk-sh/flisk/issues/new/choose).
+If one of these fails on a clean checkout, that is a bug in the project, not in your setup: please [open an issue](https://github.com/flisk-sh/flisk-cli/issues/new/choose).
 
 ### Line endings
 
@@ -114,25 +126,28 @@ The repository's [`.gitattributes`](../.gitattributes) pins LF for shell, Python
 For developing and running Flisk locally:
 
 - **macOS and Linux**: Supported directly.
-- **Windows**: Supported and recommended via WSL2 (Ubuntu). Native Windows runs `flisk demo` and local-process projects (services that declare a `command`); for a Docker stack it is inspect-only (`flisk --version`, `flisk doctor`, and `flisk up --dry-run`), and `flisk up` exits with an error indicating landscape startup requires Ubuntu on WSL2. See the [WSL2 setup guide](../docs/wsl2.md) and tracking in [#622](https://github.com/flisk-sh/flisk/issues/622).
+- **Windows**: Supported and recommended via WSL2 (Ubuntu). Native Windows runs `flisk demo` and local-process projects (services that declare a `command`); for a Docker stack it is inspect-only (`flisk --version`, `flisk doctor`, and `flisk up --dry-run`), and `flisk up` exits with an error indicating landscape startup requires Ubuntu on WSL2. See the [WSL2 setup guide](../docs/wsl2.md) and tracking in [#622](https://github.com/flisk-sh/flisk-cli/issues/622).
 
 ## Getting help
 
 If you have questions or encounter issues while contributing:
 
-- **Bug report**: Use the [Bug report](https://github.com/flisk-sh/flisk/issues/new?template=bug_report.yml) template. Include steps to reproduce, what happened, what you expected, and the output of `flisk doctor` and `flisk --version`.
-- **Feature request**: Use the [Feature request](https://github.com/flisk-sh/flisk/issues/new?template=feature_request.yml) template to suggest an idea or improvement.
+- **Bug report**: Use the [Bug report](https://github.com/flisk-sh/flisk-cli/issues/new?template=bug_report.yml) template. Include steps to reproduce, what happened, what you expected, and the output of `flisk doctor` and `flisk --version`.
+- **Feature request**: Use the [Feature request](https://github.com/flisk-sh/flisk-cli/issues/new?template=feature_request.yml) template to suggest an idea or improvement.
 - **Chat**: Ask in the [Flisk Discord](https://discord.gg/qMu5Xn8Kaq). It is the fastest way to get an answer.
-- **Questions**: For quick questions, ideas, or general discussions that do not require an issue, use [GitHub Discussions](https://github.com/flisk-sh/flisk/discussions) or open a question via a blank issue.
+- **Questions**: For quick questions, ideas, or general discussions that do not require an issue, use [GitHub Discussions](https://github.com/flisk-sh/flisk-cli/discussions) or open a question via a blank issue.
 
 Maintainers aim to reply within one working day.
 
 ## Code review
 
-Every change goes through a pull request. Before a pull request is merged:
+Every change goes through a pull request targeting `main`. Before a pull request is merged (see [`.github/rulesets/main.json`](rulesets/main.json) and [branch rulesets](rulesets/README.md)):
 
-- The required checks pass: lint, typecheck, tests and fuzz (see `.github/workflows/ci.yml`).
-- At least one person other than the author has reviewed the change. Authors cannot approve their own pull requests.
+- The required status checks enforced by the `main: require pull request` ruleset pass:
+  - **`📋 Summary`** (`.github/workflows/ci.yml`): aggregate CI gate covering lint, typecheck, fuzz, schema, CLI unit tests, repo script checks, and package smoke tests.
+  - **`🧐 PR summary review`** (`.github/workflows/ci.yml`): verifies the PR description includes a plain-language summary and completed verification notes.
+- At least one person other than the author has approved the change. Authors cannot approve their own pull requests, and pushing new commits dismisses stale approvals (`dismiss_stale_reviews_on_push`).
+- Repository admins use `pull_request`-only bypass mode (never `always`), so direct pushes to `main` are blocked and any emergency bypass happens inside a pull request.
 - The reviewer checks that the change does what the linked issue asks, that it has tests (see [Tests](#tests)), and that it does not weaken security checks or validation.
 - Review comments that request changes are resolved before merge, or the author explains why they do not apply.
 
@@ -152,7 +167,7 @@ Do not bump the version in `package.json` or `cli/package.json`. CI opens a `Rel
 
 ### A first pull request, end to end
 
-1. Pick an issue from [good first issues](https://github.com/flisk-sh/flisk/labels/good%20first%20issue) or [help wanted](https://github.com/flisk-sh/flisk/labels/help%20wanted), then comment `I'll take this` so the bot assigns it to you (see [Find something to work on](#find-something-to-work-on)).
+1. Pick an issue from [good first issues](https://github.com/flisk-sh/flisk-cli/labels/good%20first%20issue) or [help wanted](https://github.com/flisk-sh/flisk-cli/labels/help%20wanted), then comment `I'll take this` so the bot assigns it to you (see [Find something to work on](#find-something-to-work-on)).
 2. Fork the repository, clone your fork and create a prefixed branch from `main` as above. [01-first-change.md](../docs/contributing/01-first-change.md) covers the setup.
 3. Make the change, with tests when behavior changes.
 4. Run the checks for your change (below) and fix what they report.
@@ -406,7 +421,7 @@ Run focused checks from the repository root while you work, then use `make test`
 | Anything that runs against a live stack | `make test-e2e GROUP=<group> SUITE=<suite>` (see [writing an e2e test](../docs/contributing/05-write-e2e.md)) |
 | Multiple areas or anything before a PR | `make test` |
 
-The TypeScript target requires Bun and Node.js 22.12+. The Python target requires the packages in `tests/requirements.txt`; it includes the known clean-checkout failures tracked in [#700](https://github.com/flisk-sh/flisk/issues/700) rather than hiding or skipping them. The shell target runs Bash syntax validation on `scripts/verify-*.sh` and the e2e suites, validates every `tests/e2e/<group>/<suite>/suite.json`, and runs the e2e helper unit tests. It does not start a stack. Run an affected verification script separately when you need its real integration coverage; those scripts document their own arguments and may require Docker, Tilt, a built CLI or network access.
+The TypeScript target requires Bun and Node.js 22.12+. The Python target requires the packages in `tests/requirements.txt`; it includes the known clean-checkout failures tracked in [#700](https://github.com/flisk-sh/flisk-cli/issues/700) rather than hiding or skipping them. The shell target runs Bash syntax validation on `scripts/verify-*.sh` and the e2e suites, validates every `tests/e2e/<group>/<suite>/suite.json`, and runs the e2e helper unit tests. It does not start a stack. Run an affected verification script separately when you need its real integration coverage; those scripts document their own arguments and may require Docker, Tilt, a built CLI or network access.
 
 CI also installs the published `@flisk-sh/flisk` package from npm in the `package` job (`.github/workflows/ci.yml`, "Pack CLI"). The job installs the exact version pinned in `.github/npm-package-smoke/package.json` through its `package-lock.json` (`npm ci`), and fails if `flisk --version` does not report exactly that version. The `npm-registry-audit` job runs the package-contents check on the same published tarball. To bump the pin, run `npm view @flisk-sh/flisk version`, confirm the release is live, then run `npm install --save-exact --package-lock-only --ignore-scripts @flisk-sh/flisk@1.4.1` (with that version) inside `.github/npm-package-smoke/` and push. If it fails with a registry error, re-run the job first; a persistent failure usually means the pinned version is not published yet or the registry is unreachable.
 
@@ -426,17 +441,17 @@ You do not need to write code to help. Run a command, compare what it prints wit
 
 ## Review pull requests
 
-You can help without writing code by reviewing open [pull requests](https://github.com/flisk-sh/flisk/pulls). Every PR ends with **Grok**, **Claude**, and **Codex** buttons that open an AI chat already asked to review that PR. The AI is your helper: check what it says against the diff, then submit your own review on GitHub as **Comment**, **Approve**, or **Request changes**.
+You can help without writing code by reviewing open [pull requests](https://github.com/flisk-sh/flisk-cli/pulls). Every PR ends with **Grok**, **Claude**, and **Codex** buttons that open an AI chat already asked to review that PR. The AI is your helper: check what it says against the diff, then submit your own review on GitHub as **Comment**, **Approve**, or **Request changes**.
 
 Before your first review, read the [required docs](../docs/contributing/04-review-a-pr.md#before-your-first-review-required-reading) (about an hour, once). [Review a pull request](../docs/contributing/04-review-a-pr.md) then explains the buttons step by step, with example comments for approving and for requesting changes.
 
 ## Find something to work on
 
 - [The Flisk Journey](../docs/journey/README.md): pick an island, finish a quest, rank up (8 kyu → 1 dan)
-- [Good first issues](https://github.com/flisk-sh/flisk/labels/good%20first%20issue)
-- [Help wanted](https://github.com/flisk-sh/flisk/labels/help%20wanted)
+- [Good first issues](https://github.com/flisk-sh/flisk-cli/labels/good%20first%20issue)
+- [Help wanted](https://github.com/flisk-sh/flisk-cli/labels/help%20wanted)
 - [Hunt for bugs](../docs/contributing/finding-bugs.md) with the step-by-step checklist
-- [Report a bug or ask a question](https://github.com/flisk-sh/flisk/issues/new/choose)
+- [Report a bug or ask a question](https://github.com/flisk-sh/flisk-cli/issues/new/choose)
 
 If you pick an issue, comment `I'll take this` (or `I would like this one`, `I'd like to work on this`, `Can I take this?`). A bot assigns you and adds the `claimed` label so two people do not do the same work. A claim with no pull request is nudged after 14 days and released after 21; a draft PR counts as progress. For a bug report, include the output of `flisk doctor` when you can.
 
@@ -448,7 +463,7 @@ Install the pinned checker with `cargo install typos-cli --version 1.50.3`, then
 
 Use labels to find work that fits your interests and experience. Maintainers apply
 labels during triage; issue forms and the PR labeler also apply some automatically.
-The live [label list](https://github.com/flisk-sh/flisk/labels) includes
+The live [label list](https://github.com/flisk-sh/flisk-cli/labels) includes
 each label's description.
 
 | Label | Meaning | When it is applied |
@@ -456,9 +471,9 @@ each label's description.
 | `bug` | Something does not work as expected. | Bug report forms and confirmed defects. |
 | `enhancement` | A feature or improvement. | Feature request forms and accepted improvements. |
 | `documentation` | Missing, incorrect, or unclear documentation. | Documentation forms and docs work. |
-| `good first issue` | A small, self-contained task with little repo knowledge needed. | Maintainers identify a suitable first contribution. |
-| `help wanted` | A task that needs community help, often larger than a first issue. | Maintainers welcome someone taking it on. |
-| `difficulty: easy`, `difficulty: medium`, `difficulty: hard` | A few hours, a day or two, or work requiring deep repo knowledge or design. | Maintainers estimate the task's difficulty; these complement the contributor labels. |
+| `good first issue` | A small, self-contained task meeting all five rules in [What makes a good first issue](#what-makes-a-good-first-issue). | Maintainers apply alongside `difficulty: easy` (audited with `scripts/gfi-audit.sh`). |
+| `help wanted` | A task that needs community help, often larger than a first issue. | Maintainers welcome someone taking it on; stays when `good first issue` is removed. |
+| `difficulty: easy`, `difficulty: medium`, `difficulty: hard` | A few hours, a day or two, or work requiring deep repo knowledge or design. | Required on every `good first issue` (`difficulty: easy`); complements `help wanted` on larger tasks. |
 | `question` | A request for clarification. | Maintainers triage a question rather than an implementation task. |
 | `duplicate` | Another issue or PR already covers the work. | Maintainers link the original discussion. |
 | `invalid`, `wontfix` | An invalid report or work the project will not take on. | Maintainers explain why the issue does not proceed. |
@@ -501,13 +516,13 @@ Every contribution matters. When your pull request is merged:
 
 ## Contributor badges
 
-Every merged community PR earns you a personal `FLISK HALL OF FAME` badge you can copy into your portfolio or README. Your badge appears in the [Hall of fame: community contributors](https://github.com/flisk-sh/flisk/issues?q=is%3Aissue+is%3Aopen+label%3Acommunity) issue alongside a copy-ready markdown snippet.
+Every merged community PR earns you a personal `FLISK HALL OF FAME` badge you can copy into your portfolio or README. Your badge appears in the [Hall of fame: community contributors](https://github.com/flisk-sh/flisk-cli/issues?q=is%3Aissue+is%3Aopen+label%3Acommunity) issue alongside a copy-ready markdown snippet.
 
 See [Contributor badges](../docs/contributing/contributor-badges.md) for how to find and use your badge.
 
 ## Add your team to the adopters list
 
-Run Flisk on your own repository? You can be listed in [ADOPTERS.md](../docs/project/ADOPTERS.md) in either of two ways: open the [We use Flisk](https://github.com/flisk-sh/flisk/issues/new?template=we-use-flisk.yml) issue form, or add a row to the table in a pull request. [What counts](../docs/project/ADOPTERS.md#what-counts) explains what to link and what does not count.
+Run Flisk on your own repository? You can be listed in [ADOPTERS.md](../docs/project/ADOPTERS.md) in either of two ways: open the [We use Flisk](https://github.com/flisk-sh/flisk-cli/issues/new?template=we-use-flisk.yml) issue form, or add a row to the table in a pull request. [What counts](../docs/project/ADOPTERS.md#what-counts) explains what to link and what does not count.
 
 ## Governance
 

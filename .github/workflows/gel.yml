@@ -5,8 +5,6 @@ on:
   merge_group:
   push:
     branches: [main]
-  schedule:
-    - cron: "23 5 * * 1" # weekly, so the dashboard record never expires (artifacts last 30 days)
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,5 +14,5 @@ concurrency:
 jobs:
   gel:
     permissions: { contents: read, checks: read, pull-requests: read }
-    uses: flisk-sh/gel/.github/workflows/gel.yml@bb90f64cd7dae9744d3f5f79b54e30c7f49e68e4 # v1.16.0
-    with: { gel_ref: bb90f64cd7dae9744d3f5f79b54e30c7f49e68e4 }
+    uses: flisk-sh/gel/.github/workflows/gel.yml@7eb6c911624fbf625f251522fd84415cf55a15d8 # v1.17.0 (+7eb6c91)
+    with: { gel_ref: 7eb6c911624fbf625f251522fd84415cf55a15d8 }

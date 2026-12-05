@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 // Builds one self-contained HTML page (no external files, no network) from a flisk up benchmark run and the
-// committed history in docs/benchmarks/results. Published to GitHub Pages by .github/workflows/benchmarks.yml.
+// committed history in docs/benchmarks/results. Published to GitHub Pages by .github/workflows-disabled/benchmarks.yml.
 //
 // Usage: node scripts/benchmark/build-report.mjs --run <run dir> --history docs/benchmarks/results --out <dir> [--commit <sha>] [--run-url <url>]
 
@@ -210,7 +210,7 @@ footer a { color: var(--accent); }
 <section id="t-env" role="tabpanel" aria-labelledby="b-env" hidden>${envTab}</section>
 </main>
 <footer>
-Source: <a href="https://github.com/flisk-sh/flisk/tree/main/scripts/benchmark">scripts/benchmark</a> · reproduce with <code>scripts/benchmark/flisk-up-warm-start.sh</code> · raw data in <a href="https://github.com/flisk-sh/flisk/tree/main/docs/benchmarks/results">docs/benchmarks/results</a>
+Source: <a href="https://github.com/flisk-sh/flisk-cli/tree/main/scripts/benchmark">scripts/benchmark</a> · reproduce with <code>scripts/benchmark/flisk-up-warm-start.sh</code> · raw data in <a href="https://github.com/flisk-sh/flisk-cli/tree/main/docs/benchmarks/results">docs/benchmarks/results</a>
 </footer>
 <script>
 (function () {

@@ -162,10 +162,41 @@ describe("doctor-runtime utilities", () => {
         },
       ];
 
-      const deferred = getDeferredResourceNames(resources);
-      expect(deferred.has("cold-api")).toBe(true);
-      expect(deferred.has("always-on")).toBe(false);
-      expect(deferred.has("no-sablier")).toBe(false);
+      const prevKey = process.env.FLISK_LICENSE_KEY;
+      process.env.FLISK_LICENSE_KEY = "test-license-key";
+      try {
+        const deferred = getDeferredResourceNames(resources);
+        expect(deferred.has("cold-api")).toBe(true);
+        expect(deferred.has("always-on")).toBe(false);
+        expect(deferred.has("no-sablier")).toBe(false);
+      } finally {
+        if (prevKey === undefined) delete process.env.FLISK_LICENSE_KEY;
+        else process.env.FLISK_LICENSE_KEY = prevKey;
+      }
+    });
+
+    it("returns empty set when FLISK_LICENSE_KEY is unset", () => {
+      const prevKey = process.env.FLISK_LICENSE_KEY;
+      delete process.env.FLISK_LICENSE_KEY;
+      try {
+        const resources: DiscoveredResource[] = [
+          {
+            name: "cold-api",
+            path: "/path/cold",
+            configPath: "/path/cold/service.json",
+            stack: "main",
+            type: "backend",
+            config: {
+              appName: "cold-api",
+              appType: "backend",
+              sablier: { enable: true, deferStart: true },
+            },
+          },
+        ];
+        expect(getDeferredResourceNames(resources).size).toBe(0);
+      } finally {
+        if (prevKey !== undefined) process.env.FLISK_LICENSE_KEY = prevKey;
+      }
     });
   });
 
@@ -269,7 +300,7 @@ describe("doctor-runtime utilities", () => {
       expect(exec).not.toHaveBeenCalled();
       expect(result).toMatchObject({
         name: "Tilt Resources",
-        didPass: true,
+        didPass: null,
         isSkipped: true,
         message: "a Tilt for /work/other is running on 10350; this project is not running",
       });
@@ -312,7 +343,7 @@ describe("doctor-runtime utilities", () => {
         projectRoot: null,
       });
 
-      expect(result.didPass).toBe(true);
+      expect(result.didPass).toBe(null);
       expect(result.isSkipped).toBe(true);
       expect(result.message).toBe("Could not parse Tilt resource status - skipped");
     });
@@ -322,7 +353,7 @@ describe("doctor-runtime utilities", () => {
         projectRoot: null,
       });
 
-      expect(result.didPass).toBe(true);
+      expect(result.didPass).toBe(null);
       expect(result.isSkipped).toBe(true);
       expect(result.message).toBe("No Tilt UIResources found");
     });
@@ -627,14 +658,14 @@ describe("doctor-runtime utilities", () => {
   describe("checkPrivateNpmRegistry", () => {
     it("skips when Verdaccio is not licensed and not referenced in npmrc", () => {
       const result = checkPrivateNpmRegistry(undefined, "/nonexistent", undefined, false);
-      expect(result.didPass).toBe(true);
+      expect(result.didPass).toBe(null);
       expect(result.isSkipped).toBe(true);
       expect(result.message).toContain("needs a Premium license");
     });
 
     it("skips when Verdaccio is not expected for the project", () => {
       const result = checkPrivateNpmRegistry(undefined, "/nonexistent");
-      expect(result.didPass).toBe(true);
+      expect(result.didPass).toBe(null);
       expect(result.isSkipped).toBe(true);
       expect(result.message).toContain("not enabled for this project");
     });
@@ -650,7 +681,7 @@ describe("doctor-runtime utilities", () => {
         "myproject",
         [80, 443],
       );
-      expect(result.didPass).toBe(true);
+      expect(result.didPass).toBe(null);
       expect(result.isSkipped).toBe(true);
       expect(result.message).toContain("Docker not available");
     });
@@ -992,7 +1023,7 @@ describe("doctor-runtime utilities", () => {
       try {
         const result = checkHealthRoutes(tmpDir);
         expect(result.name).toBe("Health Routes");
-        expect(result.didPass).toBe(true);
+        expect(result.didPass).toBe(null);
         expect(result.isSkipped).toBe(true);
       } finally {
         rmSync(tmpDir, { recursive: true, force: true });
@@ -1004,7 +1035,7 @@ describe("doctor-runtime utilities", () => {
     it("handles empty, passing and failing smoke check results", () => {
       const skipped = summarizeSmokeResults([]);
       expect(skipped.isSkipped).toBe(true);
-      expect(skipped.didPass).toBe(true);
+      expect(skipped.didPass).toBe(null);
 
       const passed = summarizeSmokeResults([{ name: "orders-api", ok: true }]);
       expect(passed.didPass).toBe(true);
@@ -1029,7 +1060,7 @@ describe("doctor-runtime utilities", () => {
           ok: false,
         },
       ]);
-      expect(result.didPass).toBe(true);
+      expect(result.didPass).toBe(null);
       expect(result.isSkipped).toBe(true);
       expect(result.message).toContain("No services responded");
     });
@@ -1082,7 +1113,7 @@ describe("doctor-runtime utilities", () => {
           ok: false,
         },
       ]);
-      expect(result.didPass).toBe(true);
+      expect(result.didPass).toBe(null);
       expect(result.isSkipped).toBe(true);
     });
 

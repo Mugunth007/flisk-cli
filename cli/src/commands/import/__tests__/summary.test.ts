@@ -13,12 +13,21 @@ vi.mock("node:child_process", async (importOriginal) => ({
   spawn: mocks.spawn,
 }));
 
-import { createTempDir, fakeSpawn } from "../../../test-support/index.js";
+import {
+  BUILD_CONTEXT_COMPOSE,
+  buildContextPlan,
+  createTempDir,
+  fakeSpawn,
+  RANGED_COMPOSE,
+  RANGED_SERVICE_MANIFESTS,
+  rangedPlan,
+  writeRangedServiceManifests,
+} from "../../../test-support/index.js";
 import { executeImport, runImport } from "../run.js";
 import { customNetworkNames, formatCoverageBlock, importCoverageSummary } from "../summary.js";
 
 const COVERAGE_LINK =
-  "https://github.com/flisk-sh/flisk/blob/main/docs/project/ADOPTER-COVERAGE.md";
+  "https://github.com/flisk-sh/flisk-cli/blob/main/docs/project/ADOPTER-COVERAGE.md";
 
 // The plan flisk-import prints for the Lychee docker-compose.yaml (trimmed to the services
 // whose notes and skips the summary must pick up).
@@ -86,6 +95,10 @@ const LYCHEE_COMPOSE = `services:
 networks:
   lychee:
 `;
+
+// What the pinned importer prints for RANGED_COMPOSE (trimmed): the range services get the
+// "published on 127.0.0.1 only" note and no skip line for the range.
+const RANGED_PLAN = rangedPlan("full");
 
 /** Runs `run` with `file` (the importer's "Read only" name) written into a fresh temp dir. */
 async function withComposeDir<T>(
@@ -216,6 +229,66 @@ describe("import coverage summary (#3108)", () => {
     expect(formatCoverageBlock(coverage)).toBe("");
   });
 
+  it("names Compose port ranges as dropped, with the issue's skip text (#156)", async () => {
+    await withComposeDir("docker-compose.yml", RANGED_COMPOSE, (dir) => {
+      const coverage = importCoverageSummary(RANGED_PLAN, { dir });
+      expect(coverage.dropped).toEqual([
+        {
+          label:
+            'ranged: ports "3000-3002:80": host port ranges are not supported; publish one port or edit service.json',
+          anchor: "cov-port-ranges",
+        },
+        {
+          label:
+            'ranged2: ports "8000-8002:8000-8002": host port ranges are not supported; publish one port or edit service.json',
+          anchor: "cov-port-ranges",
+        },
+        {
+          label:
+            'ranged3: ports "127.0.0.1:3000-3002:80": host port ranges are not supported; publish one port or edit service.json',
+          anchor: "cov-port-ranges",
+        },
+      ]);
+      expect(coverage.byDesign).toEqual([
+        {
+          label:
+            "restart not set for ranged, ranged2, ranged3, good1, good2: Flisk restarts them (unless-stopped), where Compose would not restart them after a crash or a reboot",
+          anchor: "cov-no-restart",
+        },
+      ]);
+      expect(coverage.approximated).toHaveLength(5);
+      const block = formatCoverageBlock(coverage);
+      expect(block).toContain(
+        'ports "3000-3002:80": host port ranges are not supported; publish one port or edit service.json',
+      );
+      expect(block).toContain("docs/project/ADOPTER-COVERAGE.md#cov-port-ranges");
+    });
+  });
+
+  it("names missing build contexts as dropped, with the missing path (#184)", async () => {
+    await withComposeDir("docker-compose.yml", BUILD_CONTEXT_COMPOSE, (dir) => {
+      // `api/` is there but holds no Dockerfile; `sub/` holds one; `nodir/` is absent.
+      fs.mkdirSync(path.join(dir, "api"));
+      fs.mkdirSync(path.join(dir, "sub"));
+      fs.writeFileSync(path.join(dir, "sub", "Dockerfile"), "FROM nginx\n");
+      const coverage = importCoverageSummary(buildContextPlan(), { dir });
+      expect(coverage.dropped).toEqual([
+        {
+          label: 'web: build context "nodir" does not exist; build is not imported',
+          anchor: "cov-build-context",
+        },
+        {
+          label:
+            'api: Dockerfile "Dockerfile" not found in build context "api"; Dockerfile is not imported',
+          anchor: "cov-build-context",
+        },
+      ]);
+      const block = formatCoverageBlock(coverage);
+      expect(block).toContain('build context "nodir" does not exist');
+      expect(block).toContain("docs/project/ADOPTER-COVERAGE.md#cov-build-context");
+    });
+  });
+
   it("leaves informational lines out of the summary", () => {
     const plan = [
       "  api  (service)",
@@ -291,6 +364,66 @@ describe("runImport prints the summary", () => {
       expect(teed).toBe(clean);
       expect(logged).toBe("");
     });
+  });
+
+  it("repairs the ranged service.json on the terminal path too (#156)", async () => {
+    const dir = createTempDir();
+    fs.writeFileSync(path.join(dir, "docker-compose.yml"), RANGED_COMPOSE);
+    writeRangedServiceManifests(dir);
+    const cwd = process.cwd();
+    process.chdir(dir);
+    try {
+      const { code, logged } = await runThroughImport(".", RANGED_PLAN);
+      expect(code).toBe(0);
+      expect(logged).toContain(
+        'ports "3000-3002:80": host port ranges are not supported; publish one port or edit service.json',
+      );
+      expect(logged).toContain("docs/project/ADOPTER-COVERAGE.md#cov-port-ranges");
+      for (const service of ["ranged", "ranged2", "ranged3"]) {
+        const manifest = JSON.parse(
+          fs.readFileSync(path.join(dir, "services", "probe", service, "service.json"), "utf-8"),
+        ) as Record<string, unknown>;
+        expect(manifest).not.toHaveProperty("extraPorts");
+      }
+      for (const service of ["good1", "good2"]) {
+        const manifest = JSON.parse(
+          fs.readFileSync(path.join(dir, "services", "probe", service, "service.json"), "utf-8"),
+        ) as Record<string, unknown>;
+        expect(manifest.extraPorts).toEqual(RANGED_SERVICE_MANIFESTS[service]?.extraPorts);
+      }
+    } finally {
+      process.chdir(cwd);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("does not repair files on a terminal --dry-run (#156)", async () => {
+    const dir = createTempDir();
+    fs.writeFileSync(path.join(dir, "docker-compose.yml"), RANGED_COMPOSE);
+    writeRangedServiceManifests(dir);
+    const cwd = process.cwd();
+    process.chdir(dir);
+    try {
+      const { spawnFn } = fakeSpawn({ code: 0, stdout: RANGED_PLAN });
+      const write = vi.spyOn(process.stdout, "write").mockImplementation((() => true) as never);
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      try {
+        const code = await runImport([dir, "--dry-run"], spawnFn, () => "1.4.11");
+        expect(code).toBe(0);
+      } finally {
+        write.mockRestore();
+        log.mockRestore();
+      }
+      for (const [service, manifest] of Object.entries(RANGED_SERVICE_MANIFESTS)) {
+        const after = JSON.parse(
+          fs.readFileSync(path.join(dir, "services", "probe", service, "service.json"), "utf-8"),
+        ) as Record<string, unknown>;
+        expect(after).toEqual(manifest);
+      }
+    } finally {
+      process.chdir(cwd);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

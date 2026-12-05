@@ -284,6 +284,20 @@ describe("config regenerate --dry-run", () => {
     expect(result.stderr).toContain("❌");
     expect(result.stderr).toMatch(/.*(JSON|token|property)/i);
   });
+
+  it("rejects a scalar always_enabled_infra before generation", async () => {
+    const root = createTempProject({
+      projectJson: { ...projectJson(), always_enabled_infra: "proxy" },
+    });
+
+    const result = await runCommandInProcess(configCommand, ["regenerate", "--dry-run"], root);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      ".flisk/project.json.always_enabled_infra: expected an array of strings",
+    );
+    expect(result.stderr).not.toContain("filter is not a function");
+  });
 });
 
 describe("config regenerate", () => {
@@ -457,11 +471,15 @@ describe("config verify", () => {
 
     expect(result.status).toBeUndefined();
     expect(result.stderr).toBe("");
-    expect(parseEnvelope(result.stdout)).toMatchObject({
+    const report = parseEnvelope(result.stdout);
+    // No Prisma resources → skipped check must keep `valid` a boolean true, not null (#214).
+    expect(typeof report.data.valid).toBe("boolean");
+    expect(report).toMatchObject({
       schemaVersion: 1,
       data: { valid: true, errors: [] },
       errors: [],
     });
+    expect(report.data.errors.join("\n")).not.toContain("Prisma consistency");
   });
 
   it("warns on a ${VAR} env reference unset in .env and the shell without failing verify", async () => {

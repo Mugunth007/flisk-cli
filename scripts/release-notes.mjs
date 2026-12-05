@@ -5,7 +5,7 @@
 // verify line first, then the merged pull requests since the previous tag, grouped by conventional-commit
 // type (gh api repos/<repo>/releases/generate-notes). Called by release-binaries.yml; prints the body on
 // stdout. Never fails a release: every problem ends as a stderr warning and the checksum paragraph alone.
-//   VERSION=1.4.30 GITHUB_REPOSITORY=flisk-sh/flisk GH_TOKEN=$(gh auth token) node scripts/release-notes.mjs
+//   VERSION=1.4.30 GITHUB_REPOSITORY=flisk-sh/flisk-cli GH_TOKEN=$(gh auth token) node scripts/release-notes.mjs
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -13,7 +13,7 @@ const API = "https://api.github.com";
 
 // The paragraph Scorecard and verifiers look for, kept byte-for-byte first in the release body.
 export function checksumNotes(version) {
-	return `Signed checksums for flisk ${version}. The binaries are on https://github.com/flisk-sh/releases/releases/tag/v${version} (all releases: https://github.com/flisk-sh/releases) and the npm package is @flisk-sh/flisk@${version}. Verify with: cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity-regexp 'https://github.com/flisk-sh/flisk/.github/workflows/(release-binaries|sign-release)\\.yml@.*' --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt`;
+	return `Signed checksums for flisk ${version}. The binaries are on https://github.com/flisk-sh/releases/releases/tag/v${version} (all releases: https://github.com/flisk-sh/releases) and the npm package is @flisk-sh/flisk@${version}. Verify with: cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity-regexp 'https://github.com/flisk-sh/flisk-cli/.github/workflows/(release-binaries|sign-release)\\.yml@.*' --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt`;
 }
 
 // The tag directly below a version among `vX.Y.Z` tags; null when none is lower (the first release).
@@ -129,7 +129,7 @@ export function releaseBody({ version, repo, previous, generatedBody }) {
 // Fetches the tag list and the generated notes, then writes the release body to `out`. Never throws.
 export async function run({
 	version,
-	repo = "flisk-sh/flisk",
+	repo = "flisk-sh/flisk-cli",
 	token,
 	fetchImpl = fetch,
 	log = console.error,
@@ -178,7 +178,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
 			process.env.VERSION ??
 			process.env.RELEASE_VERSION ??
 			JSON.parse(readFileSync("package.json", "utf8")).version,
-		repo: process.env.GITHUB_REPOSITORY ?? "flisk-sh/flisk",
+		repo: process.env.GITHUB_REPOSITORY ?? "flisk-sh/flisk-cli",
 		token: process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN,
 	});
 }

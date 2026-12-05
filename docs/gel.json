@@ -32,11 +32,36 @@
     "ice-score": "block",
     "public-env-secrets": "block",
     "frozen-install": "report",
-    "product-brief": "report"
+    "product-brief": "report",
+    "cta-label": "report",
+    "next-cta": "report",
+    "checks-green": "report",
+    "deploy-delivered": "report",
+    "change-verified": "report",
+    "perf-budget": "report",
+    "risk-history": "report",
+    "worker-request-budget": "report",
+    "install-ignore-scripts": "report",
+    "curl-https-only": "report",
+    "log-injection": "report",
+    "workflow-checkout-safety": "report",
+    "model-deprecation": "report",
+    "llm-surface": "report",
+    "grasp": "report",
+    "worker-site-hygiene": "report",
+    "package-metadata": "report",
+    "wrangler-observability": "report",
+    "repeat-fix": "report",
+    "html-a11y-basics": "report",
+    "debug-statements": "report",
+    "env-example-parity": "report",
+    "seo-meta": "report",
+    "site-files": "report",
+    "legal-pages": "report",
+    "crawl-trap": "report"
   },
   "report_reasons": {
-    "frozen-install": "4 CI installs (npm install on windows and in flisk-import, bun add for Stryker) and 7 template/example package.json files have no lockfile; each needs a CI change that only a green run can prove",
-    "product-brief": "docs/gel.json has no brief yet: the six answers and their measured numbers (docs/brief.json) are the owner's to write"
+    "frozen-install": "4 CI installs (npm install on windows and in flisk-import, bun add for Stryker) and 7 template/example package.json files have no lockfile; each needs a CI change that only a green run can prove"
   },
   "queue": {
     "main_duplicates": {
@@ -52,7 +77,7 @@
       "better": "lower"
     },
     "result": "docs/north-star/result.json",
-    "evidence": "https://github.com/flisk-sh/flisk/blob/main/docs/benchmarks/compose-comparison.md",
+    "evidence": "https://github.com/flisk-sh/flisk-cli/blob/main/docs/benchmarks/compose-comparison.md",
     "measure": "node scripts/benchmark/north-star.mjs",
     "max_age_days": 90
   },
@@ -88,9 +113,7 @@
       "runtime/engine/scripts/check-lib-publish.sh": 1,
       "runtime/engine/scripts/debug-container.sh": 3,
       "scripts/audit-codebase.sh": 10,
-      "scripts/ci/select-unit-tests.sh": 3,
       "scripts/e2e/collect-evidence.sh": 7,
-      "scripts/e2e/queue-reuse-base.sh": 3,
       "scripts/e2e/queue-suite-paths.sh": 5,
       "scripts/e2e/retry-infra.sh": 5,
       "scripts/e2e/select-journeys.sh": 7,
@@ -110,41 +133,61 @@
       "tests/e2e/journeys/cold-start/cold-start.sh": 16,
       "tests/e2e/journeys/compose-import/run.sh": 11,
       "tests/e2e/journeys/demo/run.sh": 7,
-      "tests/e2e/journeys/dev-loop/go-dev-loop.sh": 4,
-      "tests/e2e/journeys/dev-loop/python-dev-loop.sh": 3,
       "tests/e2e/journeys/distribution/run.sh": 17,
       "tests/e2e/journeys/next-postgres/run.sh": 8,
       "tests/e2e/journeys/plmail/run.sh": 9,
       "tests/e2e/journeys/quickstart/run.sh": 15,
-      "tests/e2e/journeys/smoke/verify-smoke.sh": 4,
+      "tests/e2e/journeys/smoke/verify-smoke.sh": 1,
       "tests/e2e/lib/lib.sh": 12,
       "tests/e2e/orm/drizzle/run.sh": 9,
       "tests/e2e/platforms/container-image/run.sh": 12,
-      "tests/e2e/platforms/windows-binary/run.sh": 2,
-      "tests/e2e/platforms/windows-live/wsl-docker-engine.sh": 2,
-      "tests/e2e/platforms/wsl2/run.sh": 2,
-      "tests/e2e/resource-types/backend/run.sh": 3,
-      "tests/e2e/resource-types/bring-your-own/run.sh": 2,
-      "tests/e2e/resource-types/bring-your-own/verify-byo-example.sh": 3,
-      "tests/e2e/resource-types/bring-your-own/verify-byo-flisk.sh": 4,
       "tests/e2e/resource-types/bring-your-own/verify-byo-hpc.sh": 6,
       "tests/e2e/resource-types/bring-your-own/verify-byo-infra.sh": 10,
       "tests/e2e/resource-types/bring-your-own/verify-byo-job.sh": 4,
       "tests/e2e/resource-types/bring-your-own/verify-byo-mixed.sh": 6,
-      "tests/e2e/resource-types/bring-your-own/verify-byo-no-curl.sh": 3,
       "tests/e2e/resource-types/bring-your-own/verify-byo-pair.sh": 5,
       "tests/e2e/resource-types/bring-your-own/verify-byo-ports.sh": 10,
       "tests/e2e/resource-types/bring-your-own/verify-byo-providers.sh": 10,
       "tests/e2e/resource-types/combined/run.sh": 5,
       "tests/e2e/resource-types/common.sh": 10,
       "tests/e2e/resource-types/frontend/run.sh": 4,
-      "tests/e2e/resource-types/library/run.sh": 3,
       "tests/e2e/resource-types/migrator/run.sh": 15,
-      "tests/e2e/resource-types/sdk/run.sh": 3,
       "tests/e2e/resource-types/worker/run.sh": 8,
       "tests/e2e/scale/enigma36/run.sh": 15,
       "tests/e2e/scale/erp/run.sh": 7,
       "tests/e2e/static/skills-and-docs.sh": 15
+    }
+  },
+  "brief": {
+    "what": {
+      "answer": "starts a multi-service app on your laptop with one command",
+      "metric": "times faster than Docker Compose on a warm start",
+      "target": 2
+    },
+    "who": {
+      "answer": "developers running several services on their own laptop",
+      "metric": "visitors to flisk.sh in the last 30 days",
+      "target": 200
+    },
+    "why": {
+      "answer": "nobody wants to hand-write Compose, Tilt or proxy config",
+      "metric": "npm downloads in the last 30 days",
+      "target": 50000
+    },
+    "how": {
+      "answer": "finds the services, wires dependencies, starts them and checks health",
+      "metric": "end-to-end journeys",
+      "target": 10
+    },
+    "where": {
+      "answer": "installed from npm or the install script, documented at flisk.sh",
+      "metric": "versions published on npm",
+      "target": 50
+    },
+    "when": {
+      "answer": "each time a developer starts or restarts a local stack",
+      "metric": "pageviews per visit on flisk.sh",
+      "target": 3
     }
   }
 }

@@ -20,6 +20,9 @@ import {
   validateRepoDir,
 } from "../utils/project-repos.js";
 
+/** Shared empty-state message when `.flisk/project.json` has no `repos` entries. */
+const NO_REPOS_CONFIGURED_MESSAGE = "No external repositories configured in .flisk/project.json.";
+
 /** Human `Cloned` column values, aligned with what `repos clone` will do to each destination. */
 const CLONED_COLUMN_LABEL: Record<RepoDestinationState, string> = {
   cloned: "yes",
@@ -82,7 +85,7 @@ reposCommand
       });
       if (options.json) console.log(JSON.stringify(createMachineEnvelope({ repos }, [])));
       else if (repos.length === 0) {
-        console.log(chalk.gray("No external repositories configured in .flisk/project.json."));
+        console.log(chalk.gray(NO_REPOS_CONFIGURED_MESSAGE));
       } else {
         console.log("Name\tURL\tPath\tCloned");
         for (const repo of repos)
@@ -107,7 +110,7 @@ reposCommand
   )
   .addHelpText(
     "after",
-    '\nEach entry of "repos" in .flisk/project.json has url, dir (relative to the project root), and optional branch.\nExisting directories are left untouched. flisk up also clones missing repositories.\n\nExamples:\n  flisk repos clone\n  flisk repos clone services/orders\n  flisk repos clone --dry-run\n  flisk repos clone --json\n  flisk repos clone --dry-run --json\n\nDocs: https://github.com/flisk-sh/flisk/blob/main/docs/layout.md',
+    '\nEach entry of "repos" in .flisk/project.json has url, dir (relative to the project root), and optional branch.\nExisting directories are left untouched. flisk up also clones missing repositories.\n\nExamples:\n  flisk repos clone\n  flisk repos clone services/orders\n  flisk repos clone --dry-run\n  flisk repos clone --json\n  flisk repos clone --dry-run --json\n\nDocs: https://github.com/flisk-sh/flisk-cli/blob/main/docs/layout.md',
   )
   .option(
     "--dry-run",
@@ -166,7 +169,7 @@ reposCommand
     const repos = selectConfiguredRepos(config.repos ?? [], dirs);
 
     if (repos.length === 0) {
-      console.log(chalk.gray("No external repositories configured in .flisk/project.json."));
+      console.log(chalk.gray(NO_REPOS_CONFIGURED_MESSAGE));
       return;
     }
 

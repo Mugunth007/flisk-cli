@@ -76,17 +76,8 @@ describe("machine output contract: every --json command emits the standard envel
   }
 
   function assertStandardEnvelope(stdout: string): MachineOutputEnvelope {
-    const text = stdout.trim();
-    // Parse the JSON envelope (handle either single line or multiline JSON like projects)
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      // Find the last JSON block/line
-      const lines = text.split(/\r?\n/).filter((l) => l.trim().startsWith("{"));
-      expect(lines.length).toBeGreaterThan(0);
-      parsed = JSON.parse(lines[lines.length - 1] as string);
-    }
+    expect(stdout, "stdout must be a single compact JSON line").toMatch(/^[^\r\n]+\r?\n$/);
+    const parsed = JSON.parse(stdout);
 
     expect(isMachineOutputEnvelope(parsed)).toBe(true);
     const envelope = parsed as MachineOutputEnvelope;
@@ -101,18 +92,29 @@ describe("machine output contract: every --json command emits the standard envel
   }
 
   it.each([
-    ["projects", ["projects", "--json"]],
-    ["create --dry-run", ["create", "contract-app", "--dry-run", "--json"]],
-    ["project --list", ["project", "--list", "--json"]],
     ["stacks", ["stacks", "--json"]],
     ["resources", ["resources", "--json"]],
     ["status", ["status", "--json"]],
     ["networks", ["networks", "--json"]],
-    ["doctor", ["doctor", "--json", "--no-ping"]],
+    ["down", ["down", "--dry-run", "--json"]],
+    ["up --dry-run", ["up", "--dry-run", "--json"]],
+    ["logs", ["logs", "--json"]],
     ["config verify", ["config", "verify", "--json"]],
+    ["distribute board", ["distribute", "board", "--json"]],
+    ["distribute status", ["distribute", "status", "--json"]],
     ["version", ["version", "--json"]],
+    ["agent list", ["agent", "list", "--json"]],
+    ["projects", ["projects", "--json"]],
+    ["info", ["info", "--json"]],
+    ["projects --stale", ["projects", "--stale", "--json"]],
+    ["create --dry-run", ["create", "contract-app", "--dry-run", "--json"]],
+    ["project --list", ["project", "--list", "--json"]],
+    ["wait", ["wait", "--json", "--timeout", "1"]],
+    ["tool list", ["tool", "list", "--json"]],
+    ["runtime --check-assets", ["runtime", "--check-assets", "--json"]],
+    ["repos list", ["repos", "list", "--json"]],
   ])(
-    "command '%s' emits standard machine envelope with schemaVersion, data, errors",
+    "command '%s' emits standard machine envelope with schemaVersion, data, errors in one compact line",
     (_, args) => {
       const projectRoot = createProject();
       const result = runCli(args, projectRoot);
@@ -121,4 +123,16 @@ describe("machine output contract: every --json command emits the standard envel
     },
     60_000,
   );
+
+  // `doctor --json` has its own schemaVersion 2 (skipped checks report `didPass: null`, #214);
+  // apart from the version it keeps the standard envelope shape.
+  it("command 'doctor' emits a schemaVersion 2 envelope with data and errors in one compact line", () => {
+    const projectRoot = createProject();
+    const result = runCli(["doctor", "--json", "--no-ping"], projectRoot);
+    expect(result.stdout, "stdout must be a single compact JSON line").toMatch(/^[^\r\n]+\r?\n$/);
+    const envelope = JSON.parse(result.stdout);
+    expect(Object.keys(envelope).sort()).toEqual(["data", "errors", "schemaVersion"].sort());
+    expect(envelope.schemaVersion).toBe(2);
+    expect(Array.isArray(envelope.errors)).toBe(true);
+  }, 60_000);
 });

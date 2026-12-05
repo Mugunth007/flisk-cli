@@ -112,7 +112,7 @@ export const COMMAND_GROUPS = [
     color: chalk.blueBright,
     commands: [
       {
-        name: "networks, traefik",
+        name: "networks, urls, traefik",
         desc: "Show service URLs: Traefik routes, or localhost addresses in a local-process project",
         alias: "--stack <stack>, --json",
       },
@@ -159,10 +159,15 @@ export const COMMAND_GROUPS = [
         desc: "Inspect packaged engine and template assets",
         alias: "--check-assets",
       },
+      {
+        name: "maintainers",
+        desc: "Validate MAINTAINERS.md against repository ownership rules",
+        alias: "check [file]",
+      },
       { name: "completion", desc: "Generate shell completions", alias: "--install --shell zsh" },
       { name: "upgrade, update", desc: "Self-update to latest version", alias: "--force --all" },
-      { name: "version, -v", desc: "Display version number", alias: "" },
-      { name: "help", desc: "Show help", alias: "[command]" },
+      { name: "version, -v", desc: "Show the version number", alias: "" },
+      { name: "help", desc: "Show help for a command", alias: "[command]" },
     ],
   },
 ];
@@ -221,12 +226,12 @@ export function showDemoHelp(): void {
     ["--no-docker", "Run the demo as local processes"],
     ["-y, --yes", "Skip confirmation prompts"],
     ["--verbose", "Show the error details that commands hide"],
-    ["-h, --help", "Show this help"],
-    ["-v, --version", "Display version number"],
+    ["-h, --help", "Show help"],
+    ["-v, --version", "Show the version number"],
   ]);
   console.log();
   console.log(chalk.gray(`  For every command: ${chalk.cyan("flisk --help")}`));
-  console.log(chalk.gray(`  GitHub: ${chalk.cyan("https://github.com/flisk-sh/flisk")}`));
+  console.log(chalk.gray(`  GitHub: ${chalk.cyan("https://github.com/flisk-sh/flisk-cli")}`));
   console.log();
 }
 
@@ -244,15 +249,13 @@ export function showHelp(): void {
 
   console.log(chalk.bold.yellow("  Global Options:"));
   printOptions([
-    ["-v, --version", "Display version number"],
+    ["-v, --version", "Show the version number"],
     ["--verbose", "Show the error details that commands hide"],
+    ["--template <name>", "Create a project from a starter template"],
+    ["--project <dir>", "Directory to create the project in (default: the template name)"],
+    ["--reset", "Remove demo folders and their host dependencies, then exit"],
     ["-h, --help", "Show help"],
   ]);
-  console.log(
-    chalk.gray(
-      `  One-command demo: ${chalk.cyan("flisk demo --help")} lists --reset, --keep, --no-docker and the rest.`,
-    ),
-  );
   console.log();
 
   for (const group of COMMAND_GROUPS) {
@@ -265,6 +268,7 @@ export function showHelp(): void {
 
     console.log();
   }
+  console.log(chalk.gray(`  Demo flags, including --reset: ${chalk.cyan("flisk demo --help")}\n`));
   console.log(chalk.bold.yellow("  Quick start:"));
   console.log(chalk.gray(`  ${"─".repeat(50)}`));
   console.log(
@@ -294,6 +298,6 @@ export function showHelp(): void {
   );
   console.log(chalk.gray(`  ${"═".repeat(50)}`));
   console.log(chalk.gray(`  For more help: ${chalk.cyan("flisk help [command]")}`));
-  console.log(chalk.gray(`  GitHub: ${chalk.cyan("https://github.com/flisk-sh/flisk")}`));
+  console.log(chalk.gray(`  GitHub: ${chalk.cyan("https://github.com/flisk-sh/flisk-cli")}`));
   console.log();
 }

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 // Pure transform for AI "Write spec" buttons on issue bodies. This is the
-// only implementation; .github/workflows/ai-spec-buttons.yml checks the
+// only implementation; .github/workflows-disabled/ai-spec-buttons.yml checks the
 // default branch out (persist-credentials: false) and runs this file.
 //
 // Env: ISSUE_URL, ISSUE_LABELS, BODY_FILE, OUT_FILE
@@ -31,7 +31,7 @@ export const PROMPTS = {
 // the issues workflow checks out the default branch, and a branch raw URL
 // 404s after merge. Shared with scripts/ai-review-buttons.mjs.
 export const BADGE_BASE =
-  "https://github.com/flisk-sh/flisk/raw/main/.github/badges";
+  "https://github.com/flisk-sh/flisk-cli/raw/main/.github/badges";
 export const BADGE_URLS = {
   grok: `${BADGE_BASE}/grok.svg`,
   claude: `${BADGE_BASE}/claude.svg`,

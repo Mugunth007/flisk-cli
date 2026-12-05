@@ -1,12 +1,21 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { Command } from "commander";
+import pkg from "../../package.json" with { type: "json" };
 import { addYesOption } from "../utils/command-helpers.js";
 import { TILTFILE_IMPORTER } from "./import/invocation.js";
 import { executeImport, type ImportOptions, resolveImportOptions } from "./import/run.js";
 
 // Shared semver helpers (utils/semver.ts); re-exported so this module's public surface is unchanged.
 export { compareSemver, type ParsedSemver, parseSemver } from "../utils/semver.js";
+// Build contexts the importer claims with a Dockerfile that is not on disk (#184): checked
+// against the filesystem so the import can name them and strip the dangling fields.
+export type { MissingBuildContext, PlannedServiceBuildWrite } from "./import/build-contexts.js";
+export {
+  findMissingBuildContexts,
+  missingBuildContextFindings,
+  syncImportedBuildContexts,
+} from "./import/build-contexts.js";
 // Invocation contract: the pinned flisk-import package and the CLI flag bridge to it.
 export {
   buildForwardedImportArgs,
@@ -22,6 +31,10 @@ export {
   type ImportPlanSkip,
   parseImportPlan,
 } from "./import/plan.js";
+// Compose port ranges the importer rewrites to a single 127.0.0.1 port (#156): parsed out of the
+// Compose file so the import can name them and remove the rewritten mapping.
+export type { ComposePortRange, PlannedServiceWrite } from "./import/port-ranges.js";
+export { parseComposePortRanges, syncImportedPortRanges } from "./import/port-ranges.js";
 export type {
   ImportDirCheck,
   ImportOptions,
@@ -63,6 +76,7 @@ export {
   importCoverageSummary,
   importedFiles,
   networksFinding,
+  portRangeFindings,
 } from "./import/summary.js";
 // Version gate: the minimum core an import may write on.
 export {
@@ -71,6 +85,19 @@ export {
   MIN_CORE_VERSION,
   RECOMMENDED_CORE_VERSION,
 } from "./import/version-gate.js";
+
+const VERSION_FLAGS = "-V, --version";
+const VERSION_DESCRIPTION = "Print the flisk version";
+
+/**
+ * `--version` and `-V` answer with the flisk version; the importer's own version is not what the user asked about.
+ * `import` also declares the flag, so a subcommand reads it from the whole chain.
+ */
+function printVersionRequested(cmd: Command): boolean {
+  if (!cmd.optsWithGlobals<{ version?: boolean }>().version) return false;
+  console.log(pkg.version);
+  return true;
+}
 
 export const composeCommand = addYesOption(new Command("compose"))
   .description(
@@ -88,9 +115,10 @@ export const composeCommand = addYesOption(new Command("compose"))
     "Print one JSON envelope on stdout with the importer's output; implies --yes",
     false,
   )
+  .option(VERSION_FLAGS, VERSION_DESCRIPTION)
   .allowUnknownOption()
-  .helpOption(false)
   .action(async (args: string[], options: ImportOptions, cmd: Command) => {
+    if (printVersionRequested(cmd)) return;
     const resolved = resolveImportOptions(options, cmd);
     await executeImport(args, resolved, "flisk import compose");
   });
@@ -111,9 +139,10 @@ export const tiltfileCommand = addYesOption(new Command("tiltfile"))
     "Print one JSON envelope on stdout with the importer's output; implies --yes",
     false,
   )
+  .option(VERSION_FLAGS, VERSION_DESCRIPTION)
   .allowUnknownOption()
-  .helpOption(false)
   .action(async (args: string[], options: ImportOptions, cmd: Command) => {
+    if (printVersionRequested(cmd)) return;
     const resolved = resolveImportOptions(options, cmd);
     await executeImport([TILTFILE_IMPORTER, ...args], resolved, "flisk import tiltfile");
   });
@@ -132,11 +161,12 @@ export const importCommand = addYesOption(new Command("import"))
     "Print one JSON envelope on stdout with the importer's output; implies --yes",
     false,
   )
+  .option(VERSION_FLAGS, VERSION_DESCRIPTION)
   .allowUnknownOption()
-  .helpOption(false)
   .addCommand(composeCommand)
   .addCommand(tiltfileCommand)
   .action(async (args: string[], options: ImportOptions, cmd: Command) => {
+    if (printVersionRequested(cmd)) return;
     const resolved = resolveImportOptions(options, cmd);
     await executeImport(args, resolved, "flisk import");
   });

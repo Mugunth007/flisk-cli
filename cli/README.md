@@ -205,6 +205,12 @@ flisk resource my-api --type backend --stack api --dry-run --yes
 flisk resource my-api --type backend --stack api --dry-run --json
 ```
 
+In `--json` output, a run that wrote files reports `data.action` (`created` or `registered`), and a
+frontend with a base path also reports `data.basePath`. A `--dry-run` nests the same report under
+`data.resource`: `data.resource.action` is `would-create` when it would create the resource, and
+`data.resource.basePath` holds the base path. The human output prints a `Route:` line for a frontend
+with a base path.
+
 `--yes` skips resource creation prompts and requires an explicit resource name. A new project uses the
 `main` stack, an existing single-stack project reuses that stack, and a project with multiple stacks
 must pass `--stack`. Scripts must use `--yes` or `--json`; piping prompt answers alone is not supported.
@@ -292,6 +298,11 @@ The frontend provider owns root `index.html` and starter source. After Flisk gen
 | `flisk status` | 📊 Show resource status | `flisk status` |
 | `flisk logs` | 📜 Print a bounded snapshot of recent logs; filter content with `--grep <text>` and optional per-service `--context <n>` (`--json`) | `flisk logs --grep error --context 2` |
 
+Use `flisk ui` for interactive logs. In scripts, repeat `flisk logs --json` and pass
+the previous response's `data.nextCursor` to `--after` to read new lines.
+
+A native dry run names the stack and counts its services when the plan starts a single stack.
+
 `--grep` matches plain text on redacted log content: regular expression meta-characters have no
 special meaning. Patterns without uppercase letters ignore case. `--context` defaults to zero and
 keeps neighboring lines from the same service; overlapping windows emit each line once. Service,
@@ -330,7 +341,7 @@ exit code zero. Invalid context values exit with usage code 2. The MCP `logs` to
 
 Writes deploy files from `service.json`: `flisk export render` writes a Render Blueprint (`render.yaml`), `flisk export wrangler` writes a Cloudflare `wrangler.toml` for one resource, and `flisk export compose` writes a standalone `docker-compose.yml` for bring-your-own resources that runs without Flisk.
 
-The generators live in the separate [flisk-export](https://github.com/flisk-sh/flisk-export) repository and run as `@flisk-sh/flisk-export` at the version pinned in [`src/commands/export.ts`](src/commands/export.ts), through `npx` (`bunx` when `npx` is not on `PATH`). The first run fetches the package from npm, so it needs network access; `FLISK_EXPORT_PACKAGE` overrides the package spec. Every argument after `export` is passed to `flisk-export` as given, including `--help`: `flisk export --help` prints the exporter's own help. `--dry-run` is the flag `flisk` declares itself and forwards with the rest.
+The generators live in the separate [flisk-export](https://github.com/flisk-sh/flisk-export) repository and run as `@flisk-sh/flisk-export` at the version pinned in [`src/commands/export.ts`](src/commands/export.ts), through `npx` (`bunx` when `npx` is not on `PATH`). The first run fetches the package from npm, so it needs network access; `FLISK_EXPORT_PACKAGE` overrides the package spec. Every argument after `export` is passed to `flisk-export` as given, except `--help` and `--version`: `flisk export --help` prints Flisk's own help, and `flisk export --version` (or `-V`) prints the Flisk version. `--dry-run` is the flag `flisk` declares itself and forwards with the rest.
 
 ```bash
 $ flisk export compose --dry-run

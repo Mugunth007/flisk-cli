@@ -81,7 +81,7 @@ every compiler, with 0 failed runs.
 
 ## 5b. CI results (GitHub-hosted runners, separate from the local table)
 
-Source: workflow run [41933526148](https://github.com/flisk-sh/flisk/actions/runs/41933526148) (artifacts
+Source: workflow run `41933526148` (historical flisk-sh/flisk reference) (artifacts
 `ts-compiler-benchmark-Linux-41933526148` and `-macOS-41933526148`, kept 90 days; that run used Node 24.22.1 and Bun 1.4.4,
 the workflow now pins Node 22). Each job: 5 warm runs plus 1 cold run per compiler and scenario, compiler order shuffled
 per round, 0 failed runs, same compiler versions as §2. **The three environments are different machines. Do not rank
@@ -167,7 +167,7 @@ vendor-stated, not independently verified here.
 
 ## 9. CI integration cost
 
-- Workflow: `.github/workflows/typescript-compiler-benchmark.yml`; weekly and manual only (no `pull_request` trigger, so it never
+- Workflow: `.github/workflows-disabled/typescript-compiler-benchmark.yml`; weekly and manual only (no `pull_request` trigger, so it never
   adds to the PR feedback loop); `runs` input is validated (1-20); 30-minute job budget. Separate `continue-on-error` jobs for `ubuntu-latest` and `macos-latest`; not a required check; registered in
   `.github/ci-inventory.json`. Install is about 40 s (7 npm packages with prebuilt binaries), cached by the pin file.
 - Windows is **untested**: the npm shims need a shell and there is no `/usr/bin/time`, and a first attempt also hit the

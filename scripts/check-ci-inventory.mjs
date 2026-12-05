@@ -10,10 +10,11 @@
 // request runs need no admin token. --live reads the live ruleset with `gh api` (needs administration read; only the
 // scheduled drift job on main uses it). Branch protection is not used: the ruleset is the single source of required checks.
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
+import { validateMainRulesetPolicy } from "./check-ruleset-snapshots.mjs";
 
 export const TIERS = [
 	"gate",
@@ -84,7 +85,9 @@ export function checkRequiredContexts({ inventory, jobs, contexts, source, exact
 }
 
 // Every problem with the inventory against the jobs and the required check names. Returns messages; an empty list passes.
-export function checkInventory({ inventory, jobs, contexts }) {
+// `disabled` names workflow files parked in .github/workflows-disabled/. Their entries are kept
+// for when they return, so a missing job in one of them is expected, not a stale entry.
+export function checkInventory({ inventory, jobs, contexts, disabled = new Set() }) {
 	const problems = [];
 	const entries = Array.isArray(inventory?.jobs) ? inventory.jobs : [];
 	const jobKey = (workflow, job) => `${workflow}:${job}`;
@@ -134,6 +137,7 @@ export function checkInventory({ inventory, jobs, contexts }) {
 		if (
 			entry.workflow &&
 			entry.job &&
+			!disabled.has(entry.workflow) &&
 			!jobsByKey.has(jobKey(entry.workflow, entry.job))
 		) {
 			problems.push(
@@ -225,7 +229,7 @@ function main(argv) {
 		else if (argv[i] === "--live") args.mode = "live";
 		else throw new Error(`unknown argument: ${argv[i]}`);
 	}
-	const repo = process.env.GITHUB_REPOSITORY ?? "flisk-sh/flisk";
+	const repo = process.env.GITHUB_REPOSITORY ?? "flisk-sh/flisk-cli";
 	const inventoryPath = path.join(args.root, ".github", "ci-inventory.json");
 	const inventory = JSON.parse(readFileSync(inventoryPath, "utf8"));
 	let jobs;
@@ -237,23 +241,28 @@ function main(argv) {
 		);
 		return 1;
 	}
+	let mainSnapshot;
 	let contexts;
 	try {
+		mainSnapshot = JSON.parse(
+			readFileSync(path.join(args.root, ".github", "rulesets", "main.json"), "utf8"),
+		);
 		contexts =
 			args.mode === "live"
-				? fetchLiveRulesetContexts(repo, "main merge queue")
-				: contextsOf(
-						JSON.parse(
-							readFileSync(path.join(args.root, ".github", "rulesets", "main.json"), "utf8"),
-						),
-					);
+				? fetchLiveRulesetContexts(repo, mainSnapshot.name ?? "main: require pull request")
+				: contextsOf(mainSnapshot);
 	} catch (error) {
 		console.error(
 			`check-ci-inventory: cannot read required checks (${args.mode}): ${error.message}`,
 		);
 		return 1;
 	}
-	const problems = checkInventory({ inventory, jobs, contexts });
+	const disabledDir = path.join(args.root, ".github", "workflows-disabled");
+	const disabled = new Set(existsSync(disabledDir) ? readdirSync(disabledDir) : []);
+	const problems = [
+		...checkInventory({ inventory, jobs, contexts, disabled }),
+		...(args.mode === "snapshot" ? validateMainRulesetPolicy(mainSnapshot) : []),
+	];
 	for (const problem of problems)
 		console.error(`check-ci-inventory: ${problem}`);
 	if (problems.length > 0) {

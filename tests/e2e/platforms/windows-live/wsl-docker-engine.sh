@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 Flisk Landscape contributors
 # SPDX-License-Identifier: MIT
-# Runs inside WSL2 Ubuntu on the hosted Windows runner (.github/workflows/e2e-windows-wsl2-docker.yml): installs the Docker
+# Runs inside WSL2 Ubuntu on the hosted Windows runner (.github/workflows-disabled/e2e-windows-wsl2-docker.yml): installs the Docker
 # Engine and makes it listen on tcp://127.0.0.1:2375 as well as its socket, so the Windows docker CLI, tilt.exe and Flisk can
 # use it. Run as root. `diagnose` prints what the engine and systemd say, for the findings artifact.
 #
@@ -20,7 +20,7 @@ diagnose() {
   echo "--- /var/log/dockerd.log"; tail -n 120 /var/log/dockerd.log 2>/dev/null || echo "(none)"
 }
 
-if [ "${1:-}" = diagnose ]; then
+if [[ "${1:-}" = diagnose ]]; then
   diagnose
   exit 0
 fi
@@ -34,7 +34,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io
 wsl_ip="$(hostname -I | awk '{print $1}')"
 echo "WSL address: ${wsl_ip}"
 listen=(-H tcp://127.0.0.1:2375)
-if [ -n "${wsl_ip}" ]; then listen+=(-H "tcp://${wsl_ip}:2375"); fi
+if [[ -n "${wsl_ip}" ]]; then listen+=(-H "tcp://${wsl_ip}:2375"); fi
 
 state="$(systemctl is-system-running 2>/dev/null || true)"
 echo "systemd: ${state:-absent}"

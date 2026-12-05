@@ -11,31 +11,110 @@ import {
   extractProjectRootFromWorkingDir,
   findStaleProjects,
   isPathStale,
+  parseContainerWritableSizeToBytes,
+  parseDfReportedSizeToBytes,
   parseSizeToBytes,
+  parseSystemDfVerboseSizes,
   pruneStaleProjects,
+  SYSTEM_DF_VERBOSE_JSON_ARGS,
 } from "../stale-projects.js";
+
+/** SI megabyte used by Docker's human size strings (MB, not MiB). */
+const MB = 1000 ** 2;
+const GB = 1000 ** 3;
 
 function listingKind(args: string[]): string {
   if (args[0] === "ps" && !args.some((arg) => arg.startsWith("ancestor="))) return "containers";
   if (args[0] === "volume") return "volumes";
   if (args[0] === "network") return "networks";
   if (args[0] === "images") return "images";
+  if (args[0] === "system" && args[1] === "df") return "system-df";
   return "other";
 }
 
+function systemDfJson(options: {
+  volumes?: Array<{ Name: string; Size: string }>;
+  images?: Array<{ Repository: string; Tag: string; Size: string }>;
+}): string {
+  return JSON.stringify({
+    Images: options.images ?? [],
+    Containers: [],
+    Volumes: options.volumes ?? [],
+    BuildCache: [],
+  });
+}
+
 describe("parseSizeToBytes", () => {
-  it("parses plain byte and unit sizes", () => {
+  it("parses plain byte and unit sizes with SI MB/GB", () => {
     expect(parseSizeToBytes("500B")).toBe(500);
-    expect(parseSizeToBytes("10KB")).toBe(10 * 1024);
-    expect(parseSizeToBytes("15.5MB")).toBe(15.5 * 1024 * 1024);
-    expect(parseSizeToBytes("2GB")).toBe(2 * 1024 * 1024 * 1024);
+    expect(parseSizeToBytes("10KB")).toBe(10 * 1000);
+    expect(parseSizeToBytes("15.5MB")).toBe(15.5 * MB);
+    expect(parseSizeToBytes("2GB")).toBe(2 * GB);
     expect(parseSizeToBytes("0B")).toBe(0);
     expect(parseSizeToBytes("")).toBe(0);
   });
 
   it("prefers virtual container sizes when present", () => {
-    expect(parseSizeToBytes("12MB (virtual 1.5GB)")).toBe(1.5 * 1024 * 1024 * 1024);
-    expect(parseSizeToBytes("0B (virtual 500MB)")).toBe(500 * 1024 * 1024);
+    expect(parseSizeToBytes("12MB (virtual 1.5GB)")).toBe(1.5 * GB);
+    expect(parseSizeToBytes("0B (virtual 500MB)")).toBe(500 * MB);
+  });
+
+  it("exposes writable container size without the virtual image layers", () => {
+    expect(parseContainerWritableSizeToBytes("12MB (virtual 1.5GB)")).toBe(12 * MB);
+    expect(parseContainerWritableSizeToBytes("0B (virtual 500MB)")).toBe(0);
+    expect(parseContainerWritableSizeToBytes("5MB")).toBe(5 * MB);
+  });
+});
+
+describe("parseDfReportedSizeToBytes", () => {
+  it("returns null for unavailable Docker size strings", () => {
+    expect(parseDfReportedSizeToBytes("N/A")).toBeNull();
+    expect(parseDfReportedSizeToBytes("n/a")).toBeNull();
+    expect(parseDfReportedSizeToBytes("-")).toBeNull();
+    expect(parseDfReportedSizeToBytes("")).toBeNull();
+    expect(parseDfReportedSizeToBytes("  ")).toBeNull();
+  });
+
+  it("parses measured sizes with SI units", () => {
+    expect(parseDfReportedSizeToBytes("1GB")).toBe(GB);
+    expect(parseDfReportedSizeToBytes("0B")).toBe(0);
+  });
+});
+
+describe("parseSystemDfVerboseSizes", () => {
+  it("maps volume and image sizes from docker system df -v JSON", () => {
+    const parsed = parseSystemDfVerboseSizes(
+      systemDfJson({
+        volumes: [
+          { Name: "proj_data", Size: "1.5GB" },
+          { Name: "empty_vol", Size: "0B" },
+        ],
+        images: [
+          { Repository: "proj-l1", Tag: "latest", Size: "200MB" },
+          { Repository: "proj_main_api", Tag: "dev", Size: "350MB" },
+        ],
+      }),
+    );
+    expect(parsed.volumeBytes.get("proj_data")).toBe(1.5 * GB);
+    expect(parsed.volumeBytes.get("empty_vol")).toBe(0);
+    expect(parsed.imageBytes.get("proj-l1:latest")).toBe(200 * MB);
+    expect(parsed.imageBytes.get("proj_main_api:dev")).toBe(350 * MB);
+  });
+
+  it("stores null for N/A volume and image sizes instead of zero", () => {
+    const parsed = parseSystemDfVerboseSizes(
+      systemDfJson({
+        volumes: [{ Name: "mystery_vol", Size: "N/A" }],
+        images: [{ Repository: "proj-l1", Tag: "latest", Size: "N/A" }],
+      }),
+    );
+    expect(parsed.volumeBytes.get("mystery_vol")).toBeNull();
+    expect(parsed.imageBytes.get("proj-l1:latest")).toBeNull();
+  });
+
+  it("returns empty maps for blank or invalid JSON", () => {
+    expect(parseSystemDfVerboseSizes("").volumeBytes.size).toBe(0);
+    expect(parseSystemDfVerboseSizes("not-json").imageBytes.size).toBe(0);
   });
 });
 
@@ -99,6 +178,11 @@ describe("findStaleProjects", () => {
           "live-proj_default\tlive-proj\t/live/project/.flisk/.flisk-out\t\t",
         ].join("\n");
       }
+      if (JSON.stringify(args) === JSON.stringify([...SYSTEM_DF_VERBOSE_JSON_ARGS])) {
+        return systemDfJson({
+          volumes: [{ Name: "stale-proj_data", Size: "25MB" }],
+        });
+      }
       return "";
     };
 
@@ -120,7 +204,8 @@ describe("findStaleProjects", () => {
     expect(proj.containerCount).toBe(2);
     expect(proj.volumeCount).toBe(1);
     expect(proj.networkCount).toBe(1);
-    expect(proj.estimatedSizeBytes).toBe(150 * 1024 * 1024);
+    // No images listed for unrecorded projects → virtual container sizes + volume.
+    expect(proj.estimatedSizeBytes).toBe(100 * MB + 50 * MB + 25 * MB);
     expect(proj.recorded).toBe(false);
     expect(proj.cleanupCommand).toBe(`docker compose -p ${proj.name} down`);
   });
@@ -193,7 +278,7 @@ describe("findStaleProjects", () => {
       acc[kind] = (acc[kind] ?? 0) + 1;
       return acc;
     }, {});
-    expect(counts).toEqual({ containers: 1, volumes: 1, networks: 1, images: 1 });
+    expect(counts).toEqual({ containers: 1, volumes: 1, networks: 1, images: 1, "system-df": 1 });
   });
 
   it("starts the four independent listings together", async () => {
@@ -234,6 +319,22 @@ describe("findStaleProjects with the projects flisk up recorded", () => {
         : "hpc52513_backend\t\t\t\t\nshop_backend\t\t\t\t";
     }
     if (args[0] === "images") return "hpc52513-l1:latest\nhpc52513_main_api:dev\nshop-l1:latest";
+    if (JSON.stringify(args) === JSON.stringify([...SYSTEM_DF_VERBOSE_JSON_ARGS])) {
+      return systemDfJson({
+        volumes: [
+          {
+            Name: "hpc52513-database-management_hpc52513_postgres_data",
+            Size: "512MB",
+          },
+          { Name: "shop-database-management_shop_postgres_data", Size: "256MB" },
+        ],
+        images: [
+          { Repository: "hpc52513-l1", Tag: "latest", Size: "180MB" },
+          { Repository: "hpc52513_main_api", Tag: "dev", Size: "420MB" },
+          { Repository: "shop-l1", Tag: "latest", Size: "90MB" },
+        ],
+      });
+    }
     return "";
   };
   const records = [
@@ -348,8 +449,105 @@ describe("findStaleProjects with the projects flisk up recorded", () => {
     expect(stale?.recordedPath).toBe("/tmp/hpc52513");
     expect(stale?.recorded).toBe(true);
     expect(stale?.cleanupCommand).toBe("flisk projects --stale --prune");
+    expect(stale?.estimatedSizeBytes).toBe((512 + 180 + 420) * MB);
+    expect(stale?.estimatedSize).not.toBe("0 B");
     expect(report.totalVolumes).toBe(1);
     expect(report.totalImages).toBe(2);
+    expect(report.totalSizeBytes).toBe(stale?.estimatedSizeBytes ?? -1);
+  });
+
+  it("sums volume and image sizes from a stubbed docker system df -v listing (#199)", async () => {
+    const report = await findStaleProjects({
+      commandRunner: runner,
+      pathChecker: () => false,
+      records,
+      holds,
+    });
+    const [stale] = report.staleProjects;
+    expect(stale?.volumeCount).toBe(1);
+    expect(stale?.imageCount).toBe(2);
+    expect(stale?.estimatedSizeBytes).toBeGreaterThan(0);
+    expect(report.totalSize).not.toBe("0 B");
+  });
+
+  it("reports unknown when a volume size is N/A instead of treating it as 0 B (#199)", async () => {
+    const naDf = (_command: string, args: string[]): string => {
+      if (JSON.stringify(args) === JSON.stringify([...SYSTEM_DF_VERBOSE_JSON_ARGS])) {
+        return systemDfJson({
+          volumes: [
+            {
+              Name: "hpc52513-database-management_hpc52513_postgres_data",
+              Size: "N/A",
+            },
+          ],
+          images: [
+            { Repository: "hpc52513-l1", Tag: "latest", Size: "180MB" },
+            { Repository: "hpc52513_main_api", Tag: "dev", Size: "420MB" },
+          ],
+        });
+      }
+      return runner(_command, args);
+    };
+    const report = await findStaleProjects({
+      commandRunner: naDf,
+      pathChecker: () => false,
+      records,
+      holds,
+    });
+    const [stale] = report.staleProjects;
+    expect(stale?.estimatedSizeBytes).toBeNull();
+    expect(stale?.estimatedSize).toBe("unknown");
+    expect(report.totalSizeBytes).toBeNull();
+  });
+
+  it("uses writable container size when images are counted separately (no double-count)", async () => {
+    const name = "imgproj";
+    const doubleCountRunner = (_command: string, args: string[]): string => {
+      if (args[0] === "ps" && !args.some((arg) => arg.startsWith("ancestor="))) {
+        return `c1\t${name}-main-autogenerated-api-1\t0B (virtual 500MB)\t${name}-main-autogenerated\t/gone/${name}/.flisk/.flisk-out\t\t\texited`;
+      }
+      if (args[0] === "volume") return "";
+      if (args[0] === "network") return "";
+      if (args[0] === "images") return `${name}_main_api:dev`;
+      if (JSON.stringify(args) === JSON.stringify([...SYSTEM_DF_VERBOSE_JSON_ARGS])) {
+        return systemDfJson({
+          images: [{ Repository: `${name}_main_api`, Tag: "dev", Size: "500MB" }],
+        });
+      }
+      return "";
+    };
+    const report = await findStaleProjects({
+      commandRunner: doubleCountRunner,
+      pathChecker: () => false,
+      records: [{ name, roots: [`/gone/${name}`], stacks: ["main"], updatedAt: "" }],
+      holds: () => false,
+    });
+    const [stale] = report.staleProjects;
+    // Writable 0B + image 500MB — not virtual 500MB + image 500MB.
+    expect(stale?.estimatedSizeBytes).toBe(500 * MB);
+    expect(stale?.estimatedSizeBytes).not.toBe(1000 * MB);
+  });
+
+  it("reports unknown sizes when docker system df -v fails for projects with volumes/images (#199)", async () => {
+    const failingDf = (_command: string, args: string[]): string => {
+      if (JSON.stringify(args) === JSON.stringify([...SYSTEM_DF_VERBOSE_JSON_ARGS])) {
+        throw new Error("df timed out");
+      }
+      return runner(_command, args);
+    };
+    const report = await findStaleProjects({
+      commandRunner: failingDf,
+      pathChecker: () => false,
+      records,
+      holds,
+    });
+    const [stale] = report.staleProjects;
+    expect(stale?.volumeCount).toBe(1);
+    expect(stale?.imageCount).toBe(2);
+    expect(stale?.estimatedSizeBytes).toBeNull();
+    expect(stale?.estimatedSize).toBe("unknown");
+    expect(report.totalSizeBytes).toBeNull();
+    expect(report.totalSize).toBe("unknown");
   });
 
   it("keeps a foreign Compose project out of a recorded project of the same name", async () => {
@@ -414,6 +612,7 @@ describe("findStaleProjects with the projects flisk up recorded", () => {
         networks: [],
         images: [],
         recorded: true,
+        running: false,
         containerCount: 0,
         volumeCount: 0,
         networkCount: 0,
@@ -423,6 +622,135 @@ describe("findStaleProjects with the projects flisk up recorded", () => {
         cleanupCommand: "flisk projects --stale --prune",
       },
     ]);
+  });
+
+  it.each(["running", "restarting", "paused"])(
+    "marks projects with a %s container and removes the prune command (#198)",
+    async (state) => {
+      const activeRunner = (_command: string, args: string[]): string => {
+        if (args[0] === "ps" && !args.some((arg) => arg.startsWith("ancestor="))) {
+          return `c1\tlive-gone-main-autogenerated-api-1\t10MB\tlive-gone-main-autogenerated\t/gone/live/.flisk/.flisk-out\t\t\t${state}`;
+        }
+        if (args[0] === "volume") {
+          return "live-gone-database-management_live-gone_postgres_data\tlive-gone-database-management\t\t\t";
+        }
+        return "";
+      };
+
+      const report = await findStaleProjects({
+        commandRunner: activeRunner,
+        pathChecker: () => false,
+        records: [{ name: "live-gone", roots: ["/gone/live"], stacks: ["main"], updatedAt: "" }],
+        holds: () => false,
+      });
+
+      expect(report.staleProjects).toHaveLength(1);
+      expect(report.staleProjects[0]).toMatchObject({
+        name: "live-gone",
+        recorded: true,
+        running: true,
+        containerCount: 1,
+        volumeCount: 1,
+        cleanupCommand: "",
+      });
+    },
+  );
+
+  it("distinguishes the four entry shapes (A/B/C stopped leftovers vs D running stack) (#198)", async () => {
+    const fourRecords = ["proj-a", "proj-b", "proj-c", "proj-d"].map((name) => ({
+      name,
+      roots: [`/gone/${name}`],
+      stacks: ["main"],
+      updatedAt: "",
+    }));
+    const runningContainers = Array.from({ length: 8 }, (_, idx) => {
+      const cid = `d${idx + 1}`;
+      return `${cid}\tproj-d-main-autogenerated-svc${idx + 1}-1\t5MB\tproj-d-main-autogenerated\t/gone/proj-d/.flisk/.flisk-out\t\t\trunning`;
+    }).join("\n");
+    const outputs: Record<string, string> = {
+      ps: runningContainers,
+      volume: [
+        ["proj-a", "a_db"],
+        ["proj-b", "b_db1"],
+        ["proj-b", "b_db2"],
+        ["proj-c", "c_db"],
+        ["proj-d", "d_db1"],
+        ["proj-d", "d_db2"],
+      ]
+        .map(
+          ([proj, vol]) => `${proj}-database-management_${vol}\t${proj}-database-management\t\t\t`,
+        )
+        .join("\n"),
+      network: ["backend", "database", "traefik-public", "traefik-private"]
+        .map((suffix) => `proj_d_${suffix}\t\t\t\t`)
+        .join("\n"),
+      images: ["proj-d-l1:latest", "proj-d-l2:latest"]
+        .concat(["api", "web", "worker"].map((svc) => `proj_d_main_${svc}:dev`))
+        .join("\n"),
+    };
+    const fourRunner = (_command: string, args: string[]): string => {
+      if (args.some((arg) => arg.startsWith("ancestor="))) return "";
+      if (JSON.stringify(args) === JSON.stringify([...SYSTEM_DF_VERBOSE_JSON_ARGS])) {
+        return systemDfJson({
+          volumes: [
+            ["proj-a", "a_db", "100MB"],
+            ["proj-b", "b_db1", "50MB"],
+            ["proj-b", "b_db2", "75MB"],
+            ["proj-c", "c_db", "25MB"],
+            ["proj-d", "d_db1", "200MB"],
+            ["proj-d", "d_db2", "300MB"],
+          ].map(([proj, vol, size]) => ({
+            Name: `${proj}-database-management_${vol}`,
+            Size: size,
+          })),
+          images: [
+            { Repository: "proj-d-l1", Tag: "latest", Size: "180MB" },
+            { Repository: "proj-d-l2", Tag: "latest", Size: "90MB" },
+            { Repository: "proj_d_main_api", Tag: "dev", Size: "400MB" },
+            { Repository: "proj_d_main_web", Tag: "dev", Size: "120MB" },
+            { Repository: "proj_d_main_worker", Tag: "dev", Size: "80MB" },
+          ],
+        });
+      }
+      return outputs[args[0] ?? ""] ?? "";
+    };
+
+    const report = await findStaleProjects({
+      commandRunner: fourRunner,
+      pathChecker: () => false,
+      records: fourRecords,
+      holds: () => false,
+    });
+
+    const byName = new Map(report.staleProjects.map((proj) => [proj.name, proj]));
+    for (const [name, volumeCount, sizeMb] of [
+      ["proj-a", 1, 100],
+      ["proj-b", 2, 125],
+      ["proj-c", 1, 25],
+    ] as const) {
+      expect(byName.get(name)).toMatchObject({
+        containerCount: 0,
+        volumeCount,
+        networkCount: 0,
+        imageCount: 0,
+        running: false,
+        cleanupCommand: "flisk projects --stale --prune",
+        estimatedSizeBytes: sizeMb * MB,
+      });
+    }
+    // 8×5MB writable containers + 200+300MB volumes + 180+90+400+120+80MB images
+    const projDBytes = 8 * 5 * MB + (200 + 300 + 180 + 90 + 400 + 120 + 80) * MB;
+    expect(byName.get("proj-d")).toMatchObject({
+      containerCount: 8,
+      volumeCount: 2,
+      networkCount: 4,
+      imageCount: 5,
+      running: true,
+      cleanupCommand: "",
+      estimatedSizeBytes: projDBytes,
+    });
+    expect(report.totalSizeBytes).toBe(100 * MB + 125 * MB + 25 * MB + projDBytes);
+    expect(report.totalSize).not.toBe("0 B");
   });
 });
 
@@ -435,6 +763,7 @@ describe("pruneStaleProjects", () => {
     networks: ["hpc52513_backend"],
     images: ["hpc52513-l1:latest"],
     recorded: true,
+    running: false,
     containerCount: 0,
     volumeCount: 1,
     networkCount: 1,
@@ -489,7 +818,68 @@ describe("pruneStaleProjects", () => {
 
     expect(calls).toEqual([]);
     expect(forgotten).toEqual([]);
-    expect(result).toEqual({ projects: [], skipped: ["someone-elses-app"] });
+    expect(result).toEqual({ projects: [], skipped: ["someone-elses-app"], skippedRunning: [] });
+  });
+
+  const makeRecorded = (name: string, running: boolean) => ({
+    ...stale,
+    name,
+    containers: [`${name}-api-1`],
+    volumes: [`${name}_pg`],
+    containerCount: 1,
+    volumeCount: 1,
+    running,
+    cleanupCommand: running ? "" : "flisk projects --stale --prune",
+  });
+
+  const runPrune = (
+    targets: Parameters<typeof pruneStaleProjects>[0],
+    opts: { psOutput?: string; force?: boolean } = {},
+  ) => {
+    const calls: string[][] = [];
+    const forgotten: string[] = [];
+    const result = pruneStaleProjects(targets, {
+      docker: (args) => {
+        calls.push(args);
+        return args[0] === "ps" ? (opts.psOutput ?? "") : "";
+      },
+      forget: (name) => forgotten.push(name),
+      ...(opts.force ? { force: true } : {}),
+    });
+    return { calls, forgotten, result };
+  };
+
+  it("excludes projects with running containers from pruneStaleProjects unless force is true (#198)", () => {
+    const runningProject = makeRecorded("running-proj", true);
+
+    const skipped = runPrune([runningProject]);
+    expect(skipped.calls).toEqual([]);
+    expect(skipped.forgotten).toEqual([]);
+    expect(skipped.result).toEqual({
+      projects: [],
+      skipped: [],
+      skippedRunning: ["running-proj"],
+    });
+
+    const forced = runPrune([runningProject], { force: true });
+    expect(forced.calls).toContainEqual(["rm", "-f", "running-proj-api-1"]);
+    expect(forced.calls).toContainEqual(["volume", "rm", "running-proj_pg"]);
+    expect(forced.forgotten).toEqual(["running-proj"]);
+    expect(forced.result.skippedRunning).toEqual([]);
+    expect(forced.result.projects).toHaveLength(1);
+  });
+
+  it("re-checks live container state before pruning and skips newly started stacks without -f", () => {
+    const initiallyStopped = makeRecorded("started-later", false);
+
+    const skippedLater = runPrune([initiallyStopped], { psOutput: "started-later-api-1\trunning" });
+    expect(skippedLater.calls).toEqual([["ps", "-a", "--format", "{{.Names}}\t{{.State}}"]]);
+    expect(skippedLater.forgotten).toEqual([]);
+    expect(skippedLater.result.skippedRunning).toEqual(["started-later"]);
+
+    const stoppedRun = runPrune([initiallyStopped], { psOutput: "started-later-api-1\texited" });
+    expect(stoppedRun.calls).toContainEqual(["rm", "started-later-api-1"]);
+    expect(stoppedRun.calls).not.toContainEqual(["rm", "-f", "started-later-api-1"]);
   });
 
   it("keeps the record while Docker still holds something of the project", () => {
@@ -593,6 +983,7 @@ describe("pruneStaleProjects", () => {
         },
       ],
       skipped: [],
+      skippedRunning: [],
     });
   });
 });

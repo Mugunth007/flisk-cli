@@ -27,7 +27,7 @@ The ops checklist for cutting a Flisk CLI release, repairing one that only half 
 
 The version is picked by the workflow, not by a file: the highest of `package.json` and the latest npm version, plus one for every version already on npm or on `flisk-sh/releases`. `package.json` on `main` can lag; the workflow bumps it back through a PR.
 
-CI pins its Node versions so a runner image update cannot change a result, and pins them to patched releases, because a pin never takes a security fix by itself. Jobs use `22.23.5` (the Node 22 LTS line), except the two published-package jobs in `ci.yml`, which use `22.12.0`, the lowest version `engines.node` in `cli/package.json` allows. `release-candidate.yml`, `release-binaries.yml`, `publish-flisk-import.yml` and `publish-existing-npm-to-github-packages.yml` use `24.22.3`: the binaries are built and published on it (npm trusted publishing needs the npm 11 that Node 24 bundles), so the candidate tests on the same Node. When Node ships a security release (nodejs.org/en/blog/vulnerability), move the patched pins to the new patch versions: change every `node-version:` with that value under `.github/` and the matching `EXPECTED` entries in `scripts/scores/action-consistency.mjs`. Dependabot does not update `node-version` inputs, so `node-pins.yml` runs `scripts/check-node-pins.mjs` every Monday and fails when a pin is behind the newest release of its line (the `engines.node` floor is exempt).
+CI pins its Node versions so a runner image update cannot change a result, and pins them to patched releases, because a pin never takes a security fix by itself. Jobs use `22.23.5` (the Node 22 LTS line), except the two published-package jobs in `ci.yml`, which use `22.12.0`, the lowest version `engines.node` in `cli/package.json` allows. `release-candidate.yml` and `release-binaries.yml` use `24.22.3`: the binaries are built and published on it (npm trusted publishing needs the npm 11 that Node 24 bundles), so the candidate tests on the same Node. The parked `publish-flisk-import.yml` and GitHub Packages backfill workflows also pin `24.22.3`. When Node ships a security release (nodejs.org/en/blog/vulnerability), move the patched pins to the new patch versions: change every `node-version:` with that value under `.github/` and the matching `EXPECTED` entries in `scripts/scores/action-consistency.mjs`. Dependabot does not update `node-version` inputs, so `node-pins.yml` runs `scripts/check-node-pins.mjs` every Monday and fails when a pin is behind the newest release of its line (the `engines.node` floor is exempt).
 
 ## The pipeline at a glance
 
@@ -56,7 +56,7 @@ The `publish` job, in order:
 
 ### The short way: one click
 
-Run [**RELEASE | Validation | One click**](https://github.com/flisk-sh/flisk/actions/workflows/release-one-click.yml) (Actions → Run workflow; optionally give a commit). It does steps 2 and 3 for you: it picks the newest `main` commit whose `E2E | Journeys` run passed, creates the next free `release/<version>-rc<n>` branch there, and starts the candidate with `release=true`, which starts the release once the candidate is green. It refuses to start while a release run is queued or in progress. What stays manual is [step 4](#4-merge-the-version-bump-pr): `main` requires an approval on the bump PR, and the workflow does not approve it. The sections below describe each step in detail.
+Run [**RELEASE | Validation | One click**](https://github.com/flisk-sh/flisk-cli/actions/workflows/release-one-click.yml) (Actions → Run workflow; optionally give a commit). It does steps 2 and 3 for you: it picks the newest `main` commit whose `E2E | Journeys` run passed, creates the next free `release/<version>-rc<n>` branch there, and starts the candidate with `release=true`, which starts the release once the candidate is green. It refuses to start while a release run is queued or in progress. What stays manual is [step 4](#4-merge-the-version-bump-pr): `main` requires an approval on the bump PR, and the workflow does not approve it. The sections below describe each step in detail.
 
 ### 0. Preconditions
 
@@ -102,9 +102,9 @@ gh run watch <candidate-run-id> --exit-status   # ~5 min: 30 jobs, 15 at a time,
 
 Cut the branch from the newest green `main`, not from an older release branch: a fix that landed after the branch was cut (for example #2498, which made `flisk up` print ingress URLs instead of the Tilt UI port) is not in the candidate, and a candidate failure that `main` already fixed costs a full cycle.
 
-**Pressing the button instead of using `gh`:** open [Actions → RELEASE | Validation | Candidate](https://github.com/flisk-sh/flisk/actions/workflows/release-candidate.yml), click **Run workflow** (a button above the runs list, on the right; it is missing when you are signed out or lack write access), choose your `release/<version>-rc<n>` branch under **Use workflow from**, tick **release** if the release should start by itself once the candidate is green, then click the green **Run workflow** button in the dropdown. Refresh the page: your run appears at the top within a few seconds. The same button on [Release | Binaries and npm package](https://github.com/flisk-sh/flisk/actions/workflows/release-binaries.yml) starts step 3.
+**Pressing the button instead of using `gh`:** open [Actions → RELEASE | Validation | Candidate](https://github.com/flisk-sh/flisk-cli/actions/workflows/release-candidate.yml), click **Run workflow** (a button above the runs list, on the right; it is missing when you are signed out or lack write access), choose your `release/<version>-rc<n>` branch under **Use workflow from**, tick **release** if the release should start by itself once the candidate is green, then click the green **Run workflow** button in the dropdown. Refresh the page: your run appears at the top within a few seconds. The same button on [Release | Binaries and npm package](https://github.com/flisk-sh/flisk-cli/actions/workflows/release-binaries.yml) starts step 3.
 
-A passing candidate run is a green check on a `release/<version>-rc<n>` branch in the [RELEASE | Validation | Candidate runs](https://github.com/flisk-sh/flisk/actions/workflows/release-candidate.yml) list (1.4.33 needed four attempts; 1.4.34 and 1.4.35 passed first time):
+A passing candidate run is a green check on a `release/<version>-rc<n>` branch in the [RELEASE | Validation | Candidate runs](https://github.com/flisk-sh/flisk-cli/actions/workflows/release-candidate.yml) list (1.4.33 needed four attempts; 1.4.34 and 1.4.35 passed first time):
 
 ![Release | Candidate runs list: release/1.4.35-rc1 and release/1.4.34-rc1 green, release/1.4.33-rc1 to rc3 red](assets/releasing/1-candidate-runs.png)
 
@@ -133,7 +133,7 @@ It accepts an **exact** candidate, or an **ancestor** candidate when no commit s
 | `.github/workflows/publish-cli-image.yml` | Publishes the CLI image built from the candidate |
 | `runtime/**` | Packaged engine and extension assets; most runtime paths are in the npm `files` list, excluding test and documentation folders |
 
-An ancestor candidate cannot cover a commit that changes any of these paths. That is why a starter-template-only change ([#3050](https://github.com/flisk-sh/flisk/pull/3050)) made the gate refuse `main`: the template is inside `cli/**` and is packaged into the tarball, even though no CLI runtime code moved. Cut a new candidate after such a change; see the [moving-`main` troubleshooting row](#troubleshooting).
+An ancestor candidate cannot cover a commit that changes any of these paths. That is why a starter-template-only change (`flisk#3050`) made the gate refuse `main`: the template is inside `cli/**` and is packaged into the tarball, even though no CLI runtime code moved. Cut a new candidate after such a change; see the [moving-`main` troubleshooting row](#troubleshooting).
 
 ### 3. Dispatch the release
 
@@ -189,7 +189,7 @@ That is why a release is about 40 minutes end to end and why a red candidate cos
 Two repositories carry a release per version, and both are linked from each other's notes:
 
 - [`flisk-sh/releases`](https://github.com/flisk-sh/releases/releases): the binaries, `checksums.txt`, signature and provenance. This is what `install.sh` downloads.
-- [`flisk-sh/flisk` releases](https://github.com/flisk-sh/flisk/releases): the signed checksums only, which is what Scorecard reads. Its notes link back to the binaries on `flisk-sh/releases`.
+- [`flisk-sh/flisk` releases](https://github.com/flisk-sh/flisk-cli/releases): the signed checksums only, which is what Scorecard reads. Its notes link back to the binaries on `flisk-sh/releases`.
 - The MCP Registry listing: `publish-mcp-registry.yml` starts by itself when the release run completes (it waits up to 15 minutes for npm to serve the version), so it shows as its own run. If `curl "https://registry.modelcontextprotocol.io/v0/servers?search=flisk"` lacks the new version, look at that run, or list it by hand: `gh workflow run publish-mcp-registry.yml -f version=<version>`.
 
 ## Verify a release
@@ -211,7 +211,7 @@ Signature and provenance (the two checks OpenSSF Scorecard's Signed-Releases rea
 mkdir -p verify && gh release download "v<version>" --repo flisk-sh/flisk \
   --pattern checksums.txt --pattern checksums.txt.sigstore.json --dir verify
 cosign verify-blob --bundle verify/checksums.txt.sigstore.json \
-  --certificate-identity-regexp 'https://github.com/flisk-sh/flisk/.github/workflows/(release-binaries|sign-release)\.yml@.*' \
+  --certificate-identity-regexp 'https://github.com/flisk-sh/flisk-cli/.github/workflows/(release-binaries|sign-release)\.yml@.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   verify/checksums.txt                                    # signature: Verified OK
 gh attestation verify verify/checksums.txt --repo flisk-sh/flisk   # provenance: only releases built by release-binaries.yml have it
@@ -222,11 +222,12 @@ A release without `checksums.txt.intoto.jsonl` has no provenance; that is expect
 One command runs all of the above except the cosign and attestation checks, and also checks GitHub Packages:
 
 ```bash
-scripts/verify-release.sh <version>       # npm, binaries release, checksums release, assets, tag, GitHub Packages
+scripts/verify-release.sh <version>       # npm, binaries release, checksums release, assets, tag, tag parity, GitHub Packages
 GITHUB_PACKAGES_TOKEN=<read:packages token> scripts/verify-release.sh <version>   # also reads npm.pkg.github.com
+node scripts/check-release-parity.mjs     # fails if recent flisk-sh/flisk-cli tags are missing from flisk-sh/releases
 ```
 
-It exits non-zero when a channel is missing, so a maintainer or agent can run it as the last release step. See also the [maintainer checks for GitHub Packages](github-packages.md#maintainer-release-checks).
+It exits non-zero when a channel is missing, so a maintainer or agent can run it as the last release step. `.github/workflows/release-parity.yml` also runs `scripts/check-release-parity.mjs` on published releases, `v*.*.*` tags, a daily schedule, and manual dispatch. See also the [maintainer checks for GitHub Packages](github-packages.md#maintainer-release-checks).
 
 What a finished release looks like on both repositories (screenshots are 1.4.34 as of 2026-11-04, signed out, so your view may differ slightly):
 
@@ -234,7 +235,7 @@ What a finished release looks like on both repositories (screenshots are 1.4.34 
 
 ![flisk-sh/releases v1.4.34 release page](assets/releasing/4-binaries-release.png)
 
-[`flisk-sh/flisk` releases](https://github.com/flisk-sh/flisk/releases): not a draft, with `checksums.txt`, `.sigstore.json` and `.intoto.jsonl`. A **Draft** badge here means step 4 has not finished; see [repair](#repair-a-half-finished-release):
+[`flisk-sh/flisk` releases](https://github.com/flisk-sh/flisk-cli/releases): not a draft, with `checksums.txt`, `.sigstore.json` and `.intoto.jsonl`. A **Draft** badge here means step 4 has not finished; see [repair](#repair-a-half-finished-release):
 
 ![flisk-sh/flisk v1.4.34 release page with signed checksums](assets/releasing/5-checksums-release.png)
 
@@ -260,15 +261,24 @@ OpenSSF Scorecard's Signed-Releases check reads the last five releases of `flisk
 
 ## Backfill GitHub Packages
 
-To publish an already-released npm version to GitHub Packages without cutting another release:
+The backfill workflow is intentionally parked in `.github/workflows-disabled/`. For a version already on public npm that needs a backfill, restore the workflow through a maintainer PR before dispatching it.
 
-**Actions → Publish existing npm version to GitHub Packages** → enter the version, or:
+1. On a branch from the default branch, move the workflow into the active directory.
 
-```bash
-gh workflow run publish-existing-npm-to-github-packages.yml -f version=<version>
-```
+   ```bash
+   git mv .github/workflows-disabled/publish-existing-npm-to-github-packages.yml .github/workflows/
+   ```
 
-It downloads the exact public npm tarball, publishes it to `npm.pkg.github.com`, then fetches the tarball back from GitHub Packages, checks its sha512 against the npm tarball, and installs that file in a clean prefix to verify. If the package is the first publication, make it public in the package settings and confirm it is linked to `flisk-sh/flisk`.
+2. Move its entry to the active list in [the workflow inventory README](../.github/workflows-disabled/README.md), update the job's reason in `.github/ci-inventory.json`, and merge the PR to the default branch. Check that GitHub lists the workflow.
+
+   ```bash
+   gh workflow list --repo flisk-sh/flisk-cli --all
+   ```
+
+3. In **Actions → Publish existing npm version to GitHub Packages → Run workflow**, select the default branch and enter the version without a leading `v`. Wait for the publish and install verification job to succeed.
+4. After verification, return the workflow to the disabled directory and restore the inventory entries through a follow-up PR.
+
+The job downloads the exact public npm tarball, checks its sha512 against npm metadata, and publishes it to `npm.pkg.github.com`. It downloads the GitHub Packages tarball, checks its sha512, and runs `flisk --version` from it. For the first publication, make the package public in its settings and confirm it is linked to `flisk-sh/flisk-cli`.
 
 ## Unscoped npm package (flisk)
 
@@ -283,7 +293,7 @@ There is no unscoped `flisk` package, and the release does not try to publish on
 | `resource-types / mcp`: `timed out ... mcpres answers /health`, container `Restarting (0)`, log `imported as a module, not listening` | `cli/scripts/bundle.mjs` rewrote `import.meta.url` inside a template string, so the scaffolded server compared its path with `../dist/...` (1.4.23-rc1, #2847). Only the packed package runs the bundle, so PR tests on `dist/` miss it | A real bug, not a timeout: fix the bundler or template on `main`, cut `rc<N+1>`. `pin-module-location.mjs` now substitutes through esbuild `define`, which never touches strings |
 | Publish gate: `No passing Release candidate covers <sha>` | No candidate on that commit, or release inputs changed since the last one (usually: the release was dispatched on `main`, which moved during the candidate) | Dispatch the release on the passing candidate's `release/*` branch (step 3); otherwise push an `rc-*` tag at the commit, let it pass, re-dispatch |
 | Publish gate: `No passing Release candidate covers <sha>` although the candidate on that commit is green | The gate read the candidate runs list in the first minute after the candidate finished, before GitHub listed it as successful (1.4.33: candidate done 15:41:31, gate 15:42:19) | Nothing was published. Check with `node scripts/check-release-candidate.mjs --sha <sha> --repo flisk-sh/flisk`; when it prints `passed`, run `gh run rerun <release run id> --failed`. Do not dispatch a new release |
-| Publish gate: `No passing Release candidate covers <sha>` with reasons `not an ancestor` or `300 changed files, too many to check` while `main` keeps moving (1.4.31 needed rc1 through rc7, [#3055](https://github.com/flisk-sh/flisk/issues/3055)) | The gate prefers an exact-commit candidate. It only falls back to a passing candidate on an ancestor when GitHub's compare API can list every changed file and none is a release input. Once compare returns its 300-file cap, or the candidate is not an ancestor, the gate cannot prove coverage and effectively needs an exact match | Cut a new candidate on `main`'s newest commit and dispatch the release at once from that passing candidate or its `rc-*` tag. If a release is already waiting at the gate, rerun its failed `publish` job after the new candidate is green. Do **not** re-dispatch after `publish` succeeded: that would publish the next version; use [repair a half-finished release](#repair-a-half-finished-release) instead |
+| Publish gate: `No passing Release candidate covers <sha>` with reasons `not an ancestor` or `300 changed files, too many to check` while `main` keeps moving (1.4.31 needed rc1 through rc7, [#3055](https://github.com/flisk-sh/flisk-cli/issues/3055)) | The gate prefers an exact-commit candidate. It only falls back to a passing candidate on an ancestor when GitHub's compare API can list every changed file and none is a release input. Once compare returns its 300-file cap, or the candidate is not an ancestor, the gate cannot prove coverage and effectively needs an exact match | Cut a new candidate on `main`'s newest commit and dispatch the release at once from that passing candidate or its `rc-*` tag. If a release is already waiting at the gate, rerun its failed `publish` job after the new candidate is green. Do **not** re-dispatch after `publish` succeeded: that would publish the next version; use [repair a half-finished release](#repair-a-half-finished-release) instead |
 | `Upload exact release candidate`: `No files were found with the provided path: release-dist-<version>/` | `package.json` and `cli/package.json` disagree (1.4.33: root 1.4.33, cli 1.4.32). The version step compared only the root file and took the no-bump path; `release-binaries.sh` reads `cli/package.json` and built `release-dist-1.4.32/` | Fixed in the version step (it bumps when either file differs). If it recurs, set both files to the same version on `main` first |
 | `resource-types / frontend-next` times out (`fe-next route answers 200 through Traefik`) and the container log shows `npm error Cannot read properties of null (reading 'edgesOut')` | npm 10.9.9 in the `node:22` image crashes on vitest 5's optional peers, in the image install and again in the install `next dev` runs at startup | The Next image sets `--legacy-peer-deps` on its installs and `NPM_CONFIG_LEGACY_PEER_DEPS=true` for every npm run. Read `docker-logs-fe-next-*.txt` in the leg's artifact |
 | Publish gate lists `release inputs changed since (cli/**)` | A candidate exists but `cli/**` changed after it | New candidate on the release commit |

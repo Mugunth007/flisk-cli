@@ -242,6 +242,7 @@ export function getDeferredResourceNames(
   // A caller that selected no project cannot have deferred resources; skip
   // discovery entirely so the check (and its unit tests) read no host state.
   if (projectRoot === null) return new Set();
+  if (!process.env.FLISK_LICENSE_KEY?.trim()) return new Set();
   try {
     const list =
       resources ?? (projectRoot ? discoverResourcesFromRoot(projectRoot) : discoverResources());
@@ -456,7 +457,7 @@ export function checkTiltResourceHealth(
   if (foreign) {
     return {
       name: "Tilt Resources",
-      didPass: true,
+      didPass: null,
       isSkipped: true,
       message: `a Tilt for ${foreign.root} is running on ${foreign.port}; this project is not running`,
       fix: `Start this project with: flisk up. It chooses a free Tilt UI port; set TILT_PORT to a free port if you need a specific one (${foreign.port} belongs to ${foreign.root}).`,
@@ -479,7 +480,7 @@ export function checkTiltResourceHealth(
   } catch {
     return {
       name: "Tilt Resources",
-      didPass: true,
+      didPass: null,
       isSkipped: true,
       message: "Tilt is not running - skipped resource status check",
       fix: "Start them with: flisk up",
@@ -492,7 +493,7 @@ export function checkTiltResourceHealth(
   } catch {
     return {
       name: "Tilt Resources",
-      didPass: true,
+      didPass: null,
       isSkipped: true,
       message: "Could not parse Tilt resource status - skipped",
     };
@@ -501,7 +502,7 @@ export function checkTiltResourceHealth(
   if (parsed.total === 0) {
     return {
       name: "Tilt Resources",
-      didPass: true,
+      didPass: null,
       isSkipped: true,
       message: "No Tilt UIResources found",
     };

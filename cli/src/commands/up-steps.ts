@@ -93,7 +93,7 @@ import { inferNodeProject, inferredStateRoot } from "../utils/inferred-node-proj
 import { createJsonEmitter, type JsonEmitter, type JsonError } from "../utils/json-output.js";
 import { toMachineError } from "../utils/machine-output.js";
 import { collectRequiredModels, runModelPreflight } from "../utils/model-preflight.js";
-import { isNativeContainerService } from "../utils/native-container.js";
+import { isNativeContainerService, shellQuote } from "../utils/native-container.js";
 import { findFreePort } from "../utils/native-demo.js";
 import { hasNearbyServiceJson } from "../utils/native-project.js";
 import {
@@ -1545,12 +1545,23 @@ async function upNativeRun(run: UpRun): Promise<void> {
     run.guardDisk(false);
     // A native run has no Tilt process to discover, so record the folder with the same registry `flisk up` keeps for
     // container projects. Commands run outside the project then find its `.flisk/native/run.json` (#4412).
-    recordProjectRoot(projectRoot, { stacks: recordableStacks(projectRoot) });
+    const stacks = recordableStacks(projectRoot);
+    recordProjectRoot(projectRoot, { stacks });
+    const soleStack = stacks.length === 1 ? stacks[0] : undefined;
+    const dryRunStack =
+      soleStack &&
+      run.options.dryRun &&
+      !run.options.only &&
+      nativeProfiles.kept.every(
+        ({ config, stack }) => config?.enabled === false || stack === soleStack,
+      )
+        ? soleStack
+        : undefined;
     await runNativeUp({
       projectRoot,
       selected: nativeProfiles.kept,
       dependencies: nativeRun.dependencies,
-      stackName: run.stackName,
+      stackName: run.stackName ?? dryRunStack,
       only: run.options.only,
       envFilePath,
       dryRun: run.options.dryRun,
@@ -2146,7 +2157,7 @@ async function containerStartupPlan(run: UpRun): Promise<void> {
       for (const svc of backends) {
         const sablier = svc.config?.sablier;
         const deferredTag =
-          sablier?.enable && sablier?.deferStart
+          sablier?.enable && sablier?.deferStart && process.env.FLISK_LICENSE_KEY?.trim()
             ? chalk.dim(" (deferred — starts on first request)")
             : "";
         if (isRoutedBringYourOwn(svc)) {
@@ -2179,7 +2190,9 @@ async function containerStartupPlan(run: UpRun): Promise<void> {
     force: options.force,
     focusTargets,
   });
-  run.dryRunCommand = focusTargets ? `tilt up ${run.tiltArgs.join(" ")}` : "tilt up";
+  run.dryRunCommand = focusTargets
+    ? `tilt up ${run.tiltArgs.map(shellQuote).join(" ")}`
+    : "tilt up";
   if (options.dryRun) {
     const literalPortsCheck = checkLiteralPorts(run.projectRoot, run.resources);
     if (!literalPortsCheck.didPass) {

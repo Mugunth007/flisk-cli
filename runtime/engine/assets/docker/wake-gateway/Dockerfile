@@ -7,7 +7,7 @@
 # documented `tilt trigger` command rather than depending on Tilt's
 # undocumented internal HTTP API).
 
-FROM oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a AS base
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS base
 
 # Pin to the same Tilt version this workspace runs (v0.37.7) so `tilt trigger`
 # talks the same protocol as the real daemon it's connecting to. Installed
@@ -21,7 +21,7 @@ RUN apk add --no-cache docker-cli docker-cli-compose curl gcompat \
        | tar -xz -C /usr/local/bin tilt
 
 WORKDIR /app
-COPY decide.ts server.ts ./
+COPY decide.ts validate.ts server.ts ./
 
 # Run as the image's unprivileged `bun` user. Docker socket access comes from
 # the supplementary group in traefik_standalone.star (group_add), not from root.

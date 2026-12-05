@@ -13,7 +13,19 @@ vi.mock("node:child_process", async (importOriginal) => ({
 
 import fs from "node:fs";
 import path from "node:path";
-import { captureExit, createTempDir, fakeSpawn } from "../../../test-support/index.js";
+import {
+  BUILD_CONTEXT_COMPOSE,
+  BUILD_CONTEXT_SERVICE_MANIFESTS,
+  buildContextPlan,
+  captureExit,
+  createTempDir,
+  fakeSpawn,
+  RANGED_COMPOSE,
+  RANGED_SERVICE_MANIFESTS,
+  rangedPlan,
+  writeBuildContextServiceManifests,
+  writeRangedServiceManifests,
+} from "../../../test-support/index.js";
 import {
   checkImportDirArg,
   executeImport,
@@ -222,6 +234,155 @@ describe("non-interactive refusal", () => {
 });
 
 describe("executeImport --json envelope", () => {
+  // What the pinned importer prints for RANGED_COMPOSE (trimmed to the plan and wrote lines).
+  const RANGED_PLAN = rangedPlan("trimmed");
+
+  /**
+   * Runs `fn` with `plan` as the importer's faked stdout and stdout/stderr captured, in `tmp`;
+   * `fn` receives a reader for what the run wrote to stdout.
+   */
+  const withFakePlan = async (
+    tmp: string,
+    plan: string,
+    fn: (stdout: () => string) => Promise<void>,
+  ): Promise<void> => {
+    const { spawnFn } = fakeSpawn({ code: 0, stdout: plan });
+    mocks.spawn.mockImplementation(spawnFn);
+    const write = vi.spyOn(process.stdout, "write").mockImplementation((() => true) as never);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cwd = process.cwd();
+    process.chdir(tmp);
+    try {
+      await fn(() => write.mock.calls.map((call) => String(call[0])).join(""));
+    } finally {
+      write.mockRestore();
+      err.mockRestore();
+      process.chdir(cwd);
+      mocks.spawn.mockReset();
+    }
+  };
+
+  /** Runs `fn` with the importer's RANGED_PLAN as faked stdout and stdout/stderr captured. */
+  const withRangedPlan = async (
+    tmp: string,
+    fn: (stdout: () => string) => Promise<void>,
+  ): Promise<void> => withFakePlan(tmp, RANGED_PLAN, fn);
+
+  /** Runs `fn` with the importer's build-context plan as faked stdout. */
+  const withBuildContextPlan = async (
+    tmp: string,
+    fn: (stdout: () => string) => Promise<void>,
+  ): Promise<void> => withFakePlan(tmp, buildContextPlan(), fn);
+
+  it("names port ranges in coverage and removes the rewritten extraPorts entry (#156)", async () => {
+    const tmp = createTempDir();
+    fs.writeFileSync(path.join(tmp, "docker-compose.yml"), RANGED_COMPOSE);
+    writeRangedServiceManifests(tmp);
+    await withRangedPlan(tmp, async (stdout) => {
+      await executeImport(["."], { json: true });
+      const envelope = JSON.parse(stdout()) as {
+        data: { coverage?: { dropped: { label: string; anchor: string }[] } };
+      };
+      expect(envelope.data.coverage?.dropped).toEqual([
+        {
+          label:
+            'ranged: ports "3000-3002:80": host port ranges are not supported; publish one port or edit service.json',
+          anchor: "cov-port-ranges",
+        },
+        {
+          label:
+            'ranged2: ports "8000-8002:8000-8002": host port ranges are not supported; publish one port or edit service.json',
+          anchor: "cov-port-ranges",
+        },
+        {
+          label:
+            'ranged3: ports "127.0.0.1:3000-3002:80": host port ranges are not supported; publish one port or edit service.json',
+          anchor: "cov-port-ranges",
+        },
+      ]);
+      for (const service of ["ranged", "ranged2", "ranged3"]) {
+        const manifest = JSON.parse(
+          fs.readFileSync(path.join(tmp, "services", "probe", service, "service.json"), "utf-8"),
+        ) as Record<string, unknown>;
+        expect(manifest).not.toHaveProperty("extraPorts");
+      }
+      for (const service of ["good1", "good2"]) {
+        const manifest = JSON.parse(
+          fs.readFileSync(path.join(tmp, "services", "probe", service, "service.json"), "utf-8"),
+        ) as Record<string, unknown>;
+        expect(manifest.extraPorts).toEqual(RANGED_SERVICE_MANIFESTS[service]?.extraPorts);
+      }
+    });
+  });
+
+  it("does not repair files on a --json dry run (#156)", async () => {
+    const tmp = createTempDir();
+    fs.writeFileSync(path.join(tmp, "docker-compose.yml"), RANGED_COMPOSE);
+    writeRangedServiceManifests(tmp);
+    await withRangedPlan(tmp, async () => {
+      await executeImport(["."], { json: true, dryRun: true });
+      for (const [service, manifest] of Object.entries(RANGED_SERVICE_MANIFESTS)) {
+        const after = JSON.parse(
+          fs.readFileSync(path.join(tmp, "services", "probe", service, "service.json"), "utf-8"),
+        ) as Record<string, unknown>;
+        expect(after).toEqual(manifest);
+      }
+    });
+  });
+
+  it("names missing build contexts in coverage and strips the dangling build fields (#184)", async () => {
+    const tmp = createTempDir();
+    fs.writeFileSync(path.join(tmp, "docker-compose.yml"), BUILD_CONTEXT_COMPOSE);
+    writeBuildContextServiceManifests(tmp);
+    // `api/` is there but holds no Dockerfile; `sub/` holds one; `nodir/` is absent.
+    fs.mkdirSync(path.join(tmp, "api"));
+    fs.mkdirSync(path.join(tmp, "sub"));
+    fs.writeFileSync(path.join(tmp, "sub", "Dockerfile"), "FROM nginx\n");
+    await withBuildContextPlan(tmp, async (stdout) => {
+      await executeImport(["."], { json: true });
+      const envelope = JSON.parse(stdout()) as {
+        data: { coverage?: { dropped: { label: string; anchor: string }[] } };
+      };
+      expect(envelope.data.coverage?.dropped).toEqual([
+        {
+          label: 'web: build context "nodir" does not exist; build is not imported',
+          anchor: "cov-build-context",
+        },
+        {
+          label:
+            'api: Dockerfile "Dockerfile" not found in build context "api"; Dockerfile is not imported',
+          anchor: "cov-build-context",
+        },
+      ]);
+      const readManifest = (service: string) =>
+        JSON.parse(
+          fs.readFileSync(path.join(tmp, "services", "g-svc", service, "service.json"), "utf-8"),
+        ) as Record<string, unknown>;
+      expect(readManifest("web")).toEqual({ appType: "bring-your-own", port: 8000 });
+      expect(readManifest("api")).toEqual({
+        appType: "bring-your-own",
+        port: 8001,
+        buildContext: "../../../api",
+      });
+      expect(readManifest("good")).toEqual(BUILD_CONTEXT_SERVICE_MANIFESTS.good);
+    });
+  });
+
+  it("does not repair files on a --json dry run (#184)", async () => {
+    const tmp = createTempDir();
+    fs.writeFileSync(path.join(tmp, "docker-compose.yml"), BUILD_CONTEXT_COMPOSE);
+    writeBuildContextServiceManifests(tmp);
+    await withBuildContextPlan(tmp, async () => {
+      await executeImport(["."], { json: true, dryRun: true });
+      for (const [service, manifest] of Object.entries(BUILD_CONTEXT_SERVICE_MANIFESTS)) {
+        const after = JSON.parse(
+          fs.readFileSync(path.join(tmp, "services", "g-svc", service, "service.json"), "utf-8"),
+        ) as Record<string, unknown>;
+        expect(after).toEqual(manifest);
+      }
+    });
+  });
+
   it("carries the importer's plan as structured fields in data", async () => {
     const plan = [
       "Found 1 service(s) and 0 job(s) in /tmp/legacy",
