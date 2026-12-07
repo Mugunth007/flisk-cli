@@ -6,6 +6,7 @@ import { evaluate, evidenceOf, render, SUMMARY_CHECK, testsReasonOf } from "./pr
 
 const run = (name, conclusion = "SUCCESS", status = "COMPLETED") => ({ name, conclusion, status });
 const ready = () => ({
+	mergeable: "MERGEABLE",
 	isDraft: false,
 	body: "## Evidence\n\n`node --test` 3 passed\n",
 	files: ["scripts/a.test.mjs"],
@@ -43,6 +44,11 @@ test("checks: red, cancelled, running and missing are not ready", () => {
 		assert.deepEqual(failing({ checks }), ["CI checks on this commit:fail"]);
 	for (const checks of [[], [run(SUMMARY_CHECK), run("🧪 Test", null, "IN_PROGRESS")]])
 		assert.deepEqual(failing({ checks }), ["CI checks on this commit:pending"]);
+});
+
+test("conflicts and unknown mergeability are not ready", () => {
+	assert.deepEqual(failing({ mergeable: "CONFLICTING" }), ["No merge conflicts:fail"]);
+	assert.deepEqual(failing({ mergeable: "UNKNOWN" }), ["No merge conflicts:pending"]);
 });
 
 test("a skipped test job and a cancelled non-required check do not block", () => {

@@ -48,7 +48,7 @@ function checkState(checks) {
 	return ["pass", "finished and passing"];
 }
 
-// pr: { isDraft, body, files: [path], commits: [{ oid, message, author, parents }], checks: [{ name, status, conclusion }],
+// pr: { mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN", isDraft, body, files: [path], commits: [{ oid, message, author, parents }], checks: [{ name, status, conclusion }],
 //       unresolvedThreads, changesRequested, approvals, closingIssues: [number], duplicates: [number], truncated: [what] }
 export function evaluate(pr) {
 	const items = [];
@@ -56,6 +56,10 @@ export function evaluate(pr) {
 	const yes = (rule, ok, good, bad) => add(rule, ok ? "pass" : "fail", ok ? good : bad);
 
 	yes("Not a draft", !pr.isDraft, "marked ready for review", "still a draft; the author marks it ready");
+	// GitHub works this out in the background and says UNKNOWN until it has.
+	if (pr.mergeable === "MERGEABLE") add("No merge conflicts", "pass", "merges cleanly");
+	else if (pr.mergeable === "CONFLICTING") add("No merge conflicts", "fail", "conflicts with the base branch");
+	else add("No merge conflicts", "pending", "GitHub has not worked it out yet; re-run");
 	add("CI checks on this commit", ...checkState(pr.checks));
 	yes("Review threads", pr.unresolvedThreads === 0, "all resolved", `${pr.unresolvedThreads} unresolved`);
 	yes("Change requests", !pr.changesRequested, "none open", "a reviewer requested changes");
@@ -91,7 +95,7 @@ export function render({ ready, items }, sha) {
 const QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
-      isDraft body headRefOid
+      isDraft body headRefOid mergeable
       files(first: 100) { pageInfo { hasNextPage } nodes { path } }
       reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }
       latestOpinionatedReviews(first: 100, writersOnly: true) { nodes { state } }
@@ -113,6 +117,7 @@ export function fromGraphql(data, number) {
 	return {
 		sha: p.headRefOid,
 		isDraft: p.isDraft,
+		mergeable: p.mergeable,
 		body: p.body,
 		files: p.files.nodes.map((f) => f.path),
 		commits: p.commits.nodes.map(({ commit: c }) => ({ oid: c.oid, message: c.message, author: c.author?.name ?? "", parents: c.parents.totalCount })),
@@ -139,7 +144,13 @@ function main(argv) {
 	if (!number) throw new Error("usage: node scripts/pr-readiness.mjs <pr number> [--comment]");
 	const repo = process.env.GITHUB_REPOSITORY ?? "flisk-sh/flisk-cli";
 	const [owner, name] = repo.split("/");
-	const pr = fromGraphql(JSON.parse(gh(["api", "graphql", "-f", `query=${QUERY}`, "-f", `owner=${owner}`, "-f", `repo=${name}`, "-F", `number=${number}`])), number);
+	const read = () => fromGraphql(JSON.parse(gh(["api", "graphql", "-f", `query=${QUERY}`, "-f", `owner=${owner}`, "-f", `repo=${name}`, "-F", `number=${number}`])), number);
+	let pr = read();
+	// Asking makes GitHub compute mergeability, so ask again shortly.
+	for (let tries = 0; tries < 3 && pr.mergeable === "UNKNOWN"; tries += 1) {
+		Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
+		pr = read();
+	}
 	const result = evaluate(pr);
 	const report = render(result, pr.sha);
 	console.log(report);
